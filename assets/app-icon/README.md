@@ -1,30 +1,16 @@
-# ArtCraft Launcher app icon
+# Klima Hub app icon
 
-The app icon is the **ArtCraft "A" mark in blue** (getartcraft.com's favicon), exactly as supplied in
-[`docs/brand/artcraft-mark.svg`](../../docs/brand/artcraft-mark.svg). Every file in this
-directory is rendered from it by `packaging/icons.sh`.
+The app icon is the **Klima logo on the dark tile** ([`docs/brand/klima/klima-dark.svg`](../../docs/brand/klima/klima-dark.svg)).
+Kligma uses the light tile, so the two stay apart in the Dock and taskbar. Every file in this
+directory is rendered from it by `packaging/icons.sh` (needs `resvg`). File names keep the upstream
+id (`artcraft-launcher`, `ai.storyteller.artcraft-launcher`) because packaging looks them up by it.
 
-**These files are an ArtCraft trademark. They are not open source and not covered by ArtCraft
-Launcher's MIT or Apache-2.0 license.** Their terms are in
-[`docs/brand/LICENSE-brand.txt`](../../docs/brand/LICENSE-brand.txt): use them only as part of
-ArtCraft Launcher, never redraw, recolor or crop them, and remove them from forks and modified
-versions.
+The Klima brand is not covered by the code licence: [`LICENSE.txt`](LICENSE.txt).
 
 ## Files
 
-- `artcraft-launcher.svg`: a copy of `docs/brand/artcraft-mark.svg`; also the hicolor scalable icon.
-- `artcraft-launcher-1024.png`: 1024 px render, with extra transparent margin for Apple's icon grid.
-- `artcraft-launcher.icns`: macOS bundle icon (`CFBundleIconFile`), with legacy RGB and masks
-  for 16 and 32 px non-Retina slots. The artwork and the other slots' PNGs are unchanged.
-- `artcraft-launcher.ico`: Windows icon, 16–256 px, embedded in the `.exe` by
-  `apps/artcraft-launcher/build.rs` and used by the MSI.
-- `hicolor/<size>/apps/ai.storyteller.artcraft-launcher.png` (16–512) and
-  `hicolor/scalable/apps/ai.storyteller.artcraft-launcher.svg`: Linux icon theme.
-- The tray / menu-bar icon is the same mark, rendered into `docs/brand/artcraft-mark-black-44.png`
-  (macOS template, 22 pt @2x) and `docs/brand/artcraft-mark-64.png` (blue; Windows, Linux, FreeBSD).
-
-## Regenerate
-
-Run `packaging/icons.sh` on any OS. It needs `resvg`; the `.ico` and `.icns` are packed by
-`cargo xtask ico` and `cargo xtask icns`. Never edit these files by hand: change the source only if the ArtCraft Team
-supplies a new mark in `docs/brand/`.
+- `artcraft-launcher.svg`: a copy of `klima-dark.svg`; also the hicolor scalable icon.
+- `artcraft-launcher-1024.png`: 1024 px render, with transparent margin for Apple's icon grid.
+- `artcraft-launcher.icns`: macOS bundle icon.
+- `artcraft-launcher.ico`: Windows icon, 16–256 px.
+- `hicolor/<size>/apps/ai.storyteller.artcraft-launcher.png`: Linux icon theme sizes.

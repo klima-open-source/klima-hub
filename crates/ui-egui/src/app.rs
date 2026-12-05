@@ -228,7 +228,7 @@ pub struct LauncherUi {
     pub(crate) search_open: bool,
     pub(crate) search_focused: bool,
     pub(crate) search_index: usize,
-    pub(crate) origin_filter: Option<artcraft_launcher_core::catalog::AppKind>,
+    pub(crate) origin_filter: artcraft_launcher_core::catalog::Source,
     pub(crate) toasts: Vec<Toast>,
     pub(crate) dialog: Option<Dialog>,
     /// Release-note text scale for this session, independent of the main UI zoom.
@@ -378,7 +378,7 @@ impl LauncherUi {
             search_open: false,
             search_focused: false,
             search_index: 0,
-            origin_filter: None,
+            origin_filter: artcraft_launcher_core::catalog::Source::Klima,
             toasts: Vec::new(),
             dialog: None,
             notes_zoom: 1.0,
@@ -450,7 +450,7 @@ impl LauncherUi {
                 self.settings.theme = if route.contains("theme=light") { ThemeChoice::Light } else { ThemeChoice::Dark };
                 self.settings.view = if route.ends_with("view=list") { ViewMode::Table } else { ViewMode::Grid };
             }
-            "/apps?origin=community" => self.origin_filter = Some(artcraft_launcher_core::catalog::AppKind::Community),
+            "/apps?origin=community" => self.origin_filter = artcraft_launcher_core::catalog::Source::ArtCraft,
             "/apps?search=txtur" => {
                 self.search = "txtur".into();
                 self.search_open = true;
@@ -1055,7 +1055,7 @@ impl LauncherUi {
         if self.settings.notify {
             let (title, body) = match fresh.as_slice() {
                 [(_, name, v)] => {
-                    let body: String = tl!("Open ArtCraft Launcher to update.").to_string();
+                    let body: String = tl!("Open Klima Hub to update.").to_string();
                     (crate::i18n::fmt(tl!("{name} {v} is available"), &[("name", name), ("v", v)]), body)
                 }
                 many => {
@@ -1079,7 +1079,7 @@ impl LauncherUi {
         }
         self.settings.tray_hint_shown = true;
         host.notify(
-            tl!("ArtCraft Launcher is still running"),
+            tl!("Klima Hub is still running"),
             tl!("It's in the tray: open it or quit it from the tray icon, or turn this off in the settings."),
         );
     }
@@ -1452,6 +1452,12 @@ impl LauncherUi {
         self.fonts.panel()
     }
 
+    /// Test hook: open the Klima or ArtCraft tab. Tests that exercise ArtCraft's apps open theirs.
+    pub fn with_origin_for_test(mut self, source: artcraft_launcher_core::catalog::Source) -> Self {
+        self.origin_filter = source;
+        self
+    }
+
     /// Test hook for the filtered/sorted catalog ids currently shown.
     pub fn visible_ids_for_test(&self) -> Vec<&'static str> {
         self.visible_ids()
@@ -1467,7 +1473,7 @@ impl LauncherUi {
     /// while community apps are hidden. The page's status and publisher filters do not apply.
     pub(crate) fn searchable(&self, entry: &AppEntry) -> bool {
         (self.in_filter(entry, Filter::All) || (self.settings.filter == Filter::Hidden && self.in_filter(entry, Filter::Hidden)))
-            && !(self.settings.hide_community_apps && entry.app.kind == artcraft_launcher_core::catalog::AppKind::Community)
+            && !(self.settings.hide_community_apps && entry.app.is_third_party())
             && self.platform.is_none_or(|p| entry.app.runs_on(p.os))
     }
 
@@ -1514,8 +1520,9 @@ impl LauncherUi {
             .enumerate()
             .filter(|(_, e)| {
                 self.in_filter(e, self.settings.filter)
-                    && !(self.settings.hide_community_apps && e.app.kind == artcraft_launcher_core::catalog::AppKind::Community)
-                    && (self.settings.hide_community_apps || self.origin_filter.is_none_or(|kind| kind == e.app.kind))
+                    && !(self.settings.hide_community_apps && e.app.is_third_party())
+                    // Search looks through both tabs; otherwise the Klima / ArtCraft tab decides.
+                    && (!needle.is_empty() || self.origin_filter == e.app.source())
                     && self.platform.is_none_or(|p| e.app.runs_on(p.os))
                     && (needle.is_empty()
                         || crate::views::search_rank(e.app.name, &needle).is_some()
@@ -1802,6 +1809,20 @@ mod tests {
     }
 
     #[test]
+    fn klima_tab_is_the_default_and_the_artcraft_tab_holds_the_rest() {
+        use artcraft_launcher_core::catalog::Source;
+        let (mut ui, _, _) = launcher();
+        assert_eq!(ui.origin_filter, Source::Klima);
+        let klima = ui.visible_ids();
+        assert!(!klima.is_empty());
+        assert!(klima.iter().all(|id| ui.entry(id).unwrap().app.source() == Source::Klima));
+        ui.origin_filter = Source::ArtCraft;
+        let artcraft = ui.visible_ids();
+        assert!(!artcraft.is_empty());
+        assert!(artcraft.iter().all(|id| !klima.contains(id)));
+    }
+
+    #[test]
     fn catalog_event_adds_entries_in_suite_order_and_keeps_current_state() {
         let (mut ui, sent, _) = launcher();
         let id = ui.entries[0].app.id;
@@ -1830,11 +1851,13 @@ mod tests {
     /// screen, in suite order.
     fn the_download_order_leaves_out_hidden_apps() {
         let (mut launcher, sent, _ctx) = launcher();
+        launcher.origin_filter = artcraft_launcher_core::catalog::Source::ArtCraft;
+        let on_tab = launcher.visible_ids().len();
         launcher.settings.hidden.extend(["wordcraft".to_string(), "filmcraft".to_string()]);
         launcher.configure();
         let order = last_order(&sent).expect("an order is sent");
         assert_eq!(order, launcher.visible_ids());
-        assert_eq!(order.len(), launcher.entries.len() - 2);
+        assert_eq!(order.len(), on_tab - 2);
         assert!(!order.iter().any(|id| id == "wordcraft" || id == "filmcraft"), "{order:?}");
     }
 
@@ -1842,13 +1865,15 @@ mod tests {
     /// Apps a search hides are left out of the download order, and come back once it is cleared.
     fn the_download_order_follows_the_search() {
         let (mut launcher, sent, _ctx) = launcher();
+        launcher.origin_filter = artcraft_launcher_core::catalog::Source::ArtCraft;
+        let on_tab = launcher.visible_ids().len();
         launcher.search = "photocraft".into();
         launcher.configure();
         assert_eq!(last_order(&sent).expect("an order is sent"), ["photocraft"]);
         launcher.search.clear();
         launcher.configure();
         assert_eq!(last_order(&sent).expect("an order is sent"), launcher.visible_ids());
-        assert_eq!(launcher.visible_ids().len(), launcher.entries.len());
+        assert_eq!(launcher.visible_ids().len(), on_tab);
     }
 
     #[test]
@@ -2190,6 +2215,7 @@ mod tests {
     /// or when they are community apps without a separate Nightly channel.
     fn nightly_only_app_stays_visible_when_unchecked_offline_installed_or_community() {
         let (mut ui, _sent, _ctx) = launcher();
+        ui.origin_filter = artcraft_launcher_core::catalog::Source::ArtCraft;
         assert!(!ui.settings.nightly_enabled);
 
         // Unchecked (latest == None) stays visible.
@@ -2263,7 +2289,10 @@ mod tests {
                     if state.is_none()
                         && let Some(backend) = backend.take()
                     {
-                        *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
+                        let mut launcher = LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone());
+                        // ArtCraft's tab: a full grid of cards under the search for Down to move into.
+                        launcher.origin_filter = artcraft_launcher_core::catalog::Source::ArtCraft;
+                        *state = Some(launcher);
                     }
                     if let Some(launcher) = state.as_mut() {
                         launcher.logic(&ui.ctx().clone(), &mut NoHost);

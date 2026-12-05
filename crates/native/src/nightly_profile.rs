@@ -860,6 +860,10 @@ mod tests {
         assert_eq!(registry["schema"], "craft-nightly-registry/v1");
         let mut targets = Vec::new();
         for (id, app) in registry["apps"].as_object().unwrap() {
+            // An app Klima forked is Klima's in Klima Hub (FigCraft is Kligma), with no ArtCraft Nightly.
+            if artcraft_launcher_core::catalog::CraftApp::by_id(id).is_some_and(|a| a.source() == artcraft_launcher_core::catalog::Source::Klima) {
+                continue;
+            }
             for target in app["targets"].as_array().unwrap() {
                 let os = target["target"]["os"].as_str().unwrap().to_string();
                 let arch = target["target"]["arch"].as_str().unwrap().to_string();

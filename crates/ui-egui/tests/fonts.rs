@@ -117,7 +117,8 @@ fn launcher(name: &str, language: &str) -> (Harness<'static, Option<LauncherUi>>
                 if state.is_none() {
                     let mut s = settings.clone();
                     s.theme = artcraft_launcher_ui_egui::theme::ThemeChoice::Dark;
-                    let mut launcher = LauncherUi::new(ui.ctx(), Box::new(Quiet), s);
+                    let mut launcher =
+                        LauncherUi::new(ui.ctx(), Box::new(Quiet), s).with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft);
                     if let Some(options) = options.take() {
                         launcher.use_font_options(options);
                     }

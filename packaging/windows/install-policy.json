@@ -1,6 +1,6 @@
 {
   "id": "artcraft-launcher",
-  "name": "ArtCraft Launcher",
+  "name": "Klima Hub",
   "mode": "perUser",
   "upgradeCode": "1AC08DBF-D4CF-4BA4-A81E-CAA5C1004974",
   "sources": [
@@ -22,13 +22,13 @@
   "registry": [
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Learning Machines LLC\\Klima Hub",
       "InstallDir",
       "[INSTALLFOLDER]"
     ],
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Learning Machines LLC\\Klima Hub",
       "DesktopShortcutChoice",
       "[DESKTOPSHORTCUTCHOICE]"
     ],
@@ -40,13 +40,13 @@
     ],
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Learning Machines LLC\\Klima Hub",
       "StartMenuShortcut",
       "#1"
     ],
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Learning Machines LLC\\Klima Hub",
       "DesktopShortcut",
       "#1"
     ]

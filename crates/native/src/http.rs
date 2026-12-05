@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-const USER_AGENT: &str = concat!("ArtCraftLauncher/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("KlimaHub/", env!("CARGO_PKG_VERSION"));
 /// Largest JSON or text answer we read.
 const MAX_SMALL: u64 = 4 << 20;
 /// Largest GitHub API answer we read: 100 releases of an app with 49 assets are about 10 MB.
@@ -536,7 +536,7 @@ impl Http {
             transport.requests.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(url.into());
             return (transport.get)(url, max);
         }
-        if !url.starts_with("https://getartcraft.com/") {
+        if !url.starts_with(&format!("{}/", artcraft_launcher_core::hosted_catalog::CATALOG_BASE)) {
             return Err(FeedError::failed("catalog resources must use the pinned HTTPS website"));
         }
         Self::get_bytes_with(&self.no_redirect, url, max)

@@ -15,8 +15,11 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{ARTCRAFT_TEAM_ID, AppKind, CraftApp, SUITE};
 use crate::details::{AppDetails, Feature, Shot};
 
-pub const CATALOG_URL: &str = "https://getartcraft.com/launcher-catalog.toml";
-pub const SIGNATURE_URL: &str = "https://getartcraft.com/launcher-catalog.toml.sig";
+/// Klima Hub: the signed catalog, its signature and the app icons live in this repo's `catalog/`
+/// folder, served from GitHub. Signed with Klima's own Ed25519 key (see `catalog/README.md`).
+pub const CATALOG_BASE: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog";
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-catalog.toml";
+pub const SIGNATURE_URL: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-catalog.toml.sig";
 pub const PUBLIC_KEY_PEM: &str = include_str!("../assets/launcher-catalog-public-key.pem");
 /// Signed catalog bytes fetched and verified at build time from [`CATALOG_URL`].
 pub const BUILD_CATALOG_TOML: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalog.toml"));
@@ -358,7 +361,7 @@ fn valid_record(r: &Record) -> bool {
     }
     if r.icon_sha256.len() != 64
         || !r.icon_sha256.bytes().all(|c| c.is_ascii_hexdigit())
-        || r.icon_url != format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256)
+        || r.icon_url != format!("{CATALOG_BASE}/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256)
     {
         return false;
     }
@@ -367,7 +370,7 @@ fn valid_record(r: &Record) -> bool {
         (Some(url), Some(sha))
             if sha.len() == 64
                 && sha.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
-                && url == format!("https://getartcraft.com/launcher-nightly-icons/{}-{sha}.png", r.id) => {}
+                && url == format!("{CATALOG_BASE}/launcher-nightly-icons/{}-{sha}.png", r.id) => {}
         _ => return false,
     }
     r.details.as_ref().is_none_or(|p| {
@@ -407,9 +410,10 @@ mod tests {
         VerifiedCatalog::verify_with_key(bytes, signature.as_bytes(), &key.verifying_key())
     }
 
+    /// The first official (ArtCraft) app: Klima Hub's catalog lists Klima's own apps first.
     fn first_record() -> Record {
         let document: Document = toml::from_str(std::str::from_utf8(BUNDLED).unwrap()).unwrap();
-        document.apps.into_iter().next().unwrap().try_into().unwrap()
+        document.apps.into_iter().filter_map(|v| v.try_into::<Record>().ok()).find(|r| r.kind == "official").unwrap()
     }
 
     #[test]
@@ -488,7 +492,7 @@ mod tests {
         r.repo = "storytold/examplecraft".into();
         r.mac_bundle_name = Some(r.name.clone());
         r.startup_wm_class = "ai.storyteller.examplecraft".into();
-        r.icon_url = format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
+        r.icon_url = format!("{CATALOG_BASE}/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
         r.nightly_icon_url = None;
         r.nightly_icon_sha256 = None;
         r.details = None;
@@ -504,20 +508,20 @@ mod tests {
         r = future_app();
         r.id = "-option".into();
         r.repo = "storytold/-option".into();
-        r.icon_url = format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
+        r.icon_url = format!("{CATALOG_BASE}/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
         assert!(!valid_record(&r));
         r = future_app();
         r.icon_url = "https://other.example/icon.png".into();
         assert!(!valid_record(&r));
         r = future_app();
         let sha = "a".repeat(64);
-        r.nightly_icon_url = Some(format!("https://getartcraft.com/launcher-nightly-icons/examplecraft-{sha}.png"));
+        r.nightly_icon_url = Some(format!("{CATALOG_BASE}/launcher-nightly-icons/examplecraft-{sha}.png"));
         assert!(!valid_record(&r));
         r.nightly_icon_sha256 = Some(sha.to_ascii_uppercase());
         assert!(!valid_record(&r));
         r.nightly_icon_sha256 = Some(sha.clone());
         assert!(valid_record(&r));
-        r.nightly_icon_url = Some(format!("https://getartcraft.com/launcher-nightly-icons/other-{sha}.png"));
+        r.nightly_icon_url = Some(format!("{CATALOG_BASE}/launcher-nightly-icons/other-{sha}.png"));
         assert!(!valid_record(&r));
         r = future_app();
         r.startup_wm_class = "example\nExec=other".into();
@@ -553,7 +557,7 @@ mod tests {
         });
         let icon = crate::catalog::app_icon_png("photocraft").unwrap().to_vec();
         let nightly_digest = format!("{:x}", Sha256::digest(&icon));
-        let expected_url = format!("https://getartcraft.com/launcher-nightly-icons/examplecraft-{nightly_digest}.png");
+        let expected_url = format!("{CATALOG_BASE}/launcher-nightly-icons/examplecraft-{nightly_digest}.png");
         record.nightly_icon_url = Some(expected_url.clone());
         record.nightly_icon_sha256 = Some(nightly_digest.clone());
         assert!(valid_record(&record));

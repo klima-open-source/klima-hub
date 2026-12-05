@@ -323,7 +323,7 @@ fn harness_full(
                 } else {
                     artcraft_launcher_ui_egui::theme::ThemeChoice::Light
                 };
-                *state = Some(LauncherUi::new(ui.ctx(), b, s));
+                *state = Some(LauncherUi::new(ui.ctx(), b, s).with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft));
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut HeaderHost(bar, discord_url));
@@ -375,7 +375,10 @@ fn folder_harness(picked: Rc<RefCell<Option<String>>>) -> (Harness<'static, Opti
     let harness = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 900.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if let Some(backend) = backend.take() {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), Settings { notify: false, ..Default::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(backend), Settings { notify: false, ..Default::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(launcher) = state {
                 launcher.logic(ui.ctx(), &mut host);
@@ -548,7 +551,9 @@ fn versions_harness(machine: Machine, latest: Option<Release>, answer: Vec<Relea
         move |ui, state: &mut Option<LauncherUi>| {
             if let Some(backend) = backend.take() {
                 let settings = Settings { notify: false, preferred_kinds: preferred.clone(), ..Default::default() };
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(backend), settings).with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(launcher) = state {
                 launcher.logic(ui.ctx(), &mut DummyHost);
@@ -1235,7 +1240,10 @@ fn the_install_folder_fields_default_to_the_hosts_answer() {
     let harness = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 900.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if let Some(backend) = backend.take() {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), Settings { notify: false, ..Default::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(backend), Settings { notify: false, ..Default::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(launcher) = state {
                 launcher.logic(ui.ctx(), &mut host);
@@ -1321,7 +1329,7 @@ fn windows_package_harness(
         move |ui, state: &mut Option<LauncherUi>| {
             if let Some(backend) = backend.take() {
                 let settings = Settings { notify: false, preferred_kinds: preferred.clone(), ..Default::default() };
-                *state = Some(LauncherUi::new(ui.ctx(), backend, settings));
+                *state = Some(LauncherUi::new(ui.ctx(), backend, settings).with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft));
             }
             if let Some(launcher) = state {
                 launcher.logic(ui.ctx(), &mut host);
@@ -1844,7 +1852,7 @@ fn the_wide_update_all_button_is_named_by_its_visible_label() {
 }
 
 /// The tooltip on the note beside a copy behind a release it can't take.
-const OUT_OF_REACH_TIP: &str = "0.5.0 is out, but ArtCraft Launcher can't install it over this copy.";
+const OUT_OF_REACH_TIP: &str = "0.5.0 is out, but Klima Hub can't install it over this copy.";
 
 #[test]
 /// The note beside a copy behind a release it can't take shows in the table too.
@@ -2027,7 +2035,8 @@ fn a_job_finished_while_hidden_shows_one_fresh_toast_on_the_next_frame() {
     );
     // The tray path: `logic` runs without any UI pass, with the input time of the last shown frame.
     let windowless = egui::Context::default();
-    let mut launcher = LauncherUi::new(&windowless, Box::new(backend), Settings { notify: false, language: "en".into(), ..Settings::default() });
+    let mut launcher = LauncherUi::new(&windowless, Box::new(backend), Settings { notify: false, language: "en".into(), ..Settings::default() })
+        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft);
     launcher.logic(&windowless, &mut NoHost);
     *h.state_mut() = Some(launcher);
     // The visible window's clock is far ahead of the logic-only tick's stale input time. The toast
@@ -2089,7 +2098,8 @@ fn keeps_working_with_no_window_then_draws_in_a_new_one() {
         clock: Rc::new(Cell::new(NOW)),
     };
     let windowless = egui::Context::default();
-    let mut ui = LauncherUi::new(&windowless, Box::new(backend), Settings { notify: false, ..Settings::default() });
+    let mut ui = LauncherUi::new(&windowless, Box::new(backend), Settings { notify: false, ..Settings::default() })
+        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft);
     // No window: the backend's news is still taken in.
     ui.logic(&windowless, &mut NoHost);
     assert!(sent.borrow().contains(&Command::CheckForUpdates { force: false }));
@@ -2131,7 +2141,7 @@ fn grid_shows_every_status_and_installs_on_click() {
     // The window has no title bar of its own here (the web build, and the tests).
     assert!(h.query_by_label("Close").is_none());
     // The catalog keeps its footer even in the ready state.
-    h.get_by_label("Discord");
+    h.get_by_label("Website");
     assert!(h.query_all_by_label("Coming soon").count() >= 1);
     h.get_by_label_contains("48 MB of 131 MB");
     h.get_by_label("Update all (2)").click();
@@ -3066,7 +3076,7 @@ fn the_first_close_to_the_tray_is_explained_once() {
     l.hidden_to_tray(&mut host);
     assert!(l.settings.tray_hint_shown);
     assert_eq!(host.0.len(), 1, "{:?}", host.0);
-    assert_eq!(host.0[0].0, "ArtCraft Launcher is still running");
+    assert_eq!(host.0[0].0, "Klima Hub is still running");
     assert!(host.0[0].1.contains("tray icon"), "{}", host.0[0].1);
 }
 
@@ -3111,7 +3121,7 @@ fn community_visibility_preference_round_trips_and_defaults_off_for_old_settings
 
 #[test]
 /// The in-page Settings view announces its heading once, never opens as a modal dialog, and shows
-/// the community section's Discord entry.
+/// the community section, with a Discord entry only while Klima has a server to link.
 fn settings_link_to_discord() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
@@ -3121,8 +3131,9 @@ fn settings_link_to_discord() {
     assert_eq!(h.query_all_by_role(egui::accesskit::Role::Dialog).count(), 0, "Settings renders in-page, not as a modal");
     h.get_by_label("Community");
     snapshot(&mut h, "settings-dark");
-    h.get_by_label("Questions, ideas and news from the ArtCraft team");
-    h.get_by_label("Join the Discord");
+    h.get_by_label("Questions, ideas and news from the Klima team");
+    // Klima Hub shows a Discord entry only once Klima has a community server.
+    assert_eq!(h.query_all_by_label("Join the Discord").count(), usize::from(artcraft_launcher_core::catalog::SHOW_DISCORD));
 }
 
 #[test]
@@ -3168,12 +3179,13 @@ fn links_to_the_website_github_and_each_apps_pages() {
     assert_eq!(h.query_all_by_label("Website").count(), 2, "the app link and suite footer link are both present");
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
-    // Settings › General › Community carries Website, GitHub and Discord.
+    // Settings › General › Community carries Website and GitHub (and Discord once Klima has one).
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    for label in ["Website", "GitHub", "Join the Discord"] {
+    for label in ["Website", "GitHub"] {
         assert!(h.query_all_by_label(label).count() >= 1, "{label}");
     }
+    assert_eq!(h.query_all_by_label("Join the Discord").count(), usize::from(artcraft_launcher_core::catalog::SHOW_DISCORD));
     // The table's … menu also has the app's website and GitHub repo.
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
@@ -3221,22 +3233,24 @@ fn links_open_the_right_pages() {
     h.get_by_label("More actions for PhotoCraft").click();
     h.run_steps(3);
     assert_eq!(click_opens(&mut h, "All releases").as_deref(), Some("https://github.com/storytold/photocraft/releases"));
-    // The always-visible catalog footer also reaches the suite website and Discord.
-    assert_eq!(click_opens(&mut h, "Website").as_deref(), Some("https://getartcraft.com"));
-    assert_eq!(click_opens(&mut h, "Discord").as_deref(), Some("https://discord.gg/artcraft"));
+    // The always-visible catalog footer also reaches Klima Hub's website (and Discord, once Klima has one).
+    use artcraft_launcher_core::catalog::{DISCORD_URL, GITHUB_URL, SHOW_DISCORD, SOCIAL, WEBSITE_URL};
+    assert_eq!(click_opens(&mut h, "Website").as_deref(), Some(WEBSITE_URL));
+    if SHOW_DISCORD {
+        assert_eq!(click_opens(&mut h, "Discord").as_deref(), Some(DISCORD_URL));
+    } else {
+        assert!(h.query_by_label("Discord").is_none(), "no Discord link until Klima has a server");
+    }
     // Community and social links in Settings › General.
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    assert_eq!(click_opens(&mut h, "Join the Discord").as_deref(), Some("https://discord.gg/artcraft"));
     let github = all_opened(&mut h, "GitHub");
-    assert!(github.contains(&"https://github.com/storytold".to_string()), "{github:?}");
+    assert!(github.contains(&GITHUB_URL.to_string()), "{github:?}");
     let sites = all_opened(&mut h, "Website");
-    assert_eq!(sites, vec!["https://getartcraft.com".to_string()], "{sites:?}");
-    assert_eq!(click_opens(&mut h, "X").as_deref(), Some("https://x.com/get_artcraft"));
-    assert_eq!(click_opens(&mut h, "YouTube").as_deref(), Some("https://www.youtube.com/@OfficialArtcraftStudios"));
-    assert_eq!(click_opens(&mut h, "TikTok").as_deref(), Some("https://www.tiktok.com/@artcraft.studios"));
-    assert_eq!(click_opens(&mut h, "Instagram").as_deref(), Some("https://www.instagram.com/officialartcraftstudios"));
-    assert_eq!(click_opens(&mut h, "LinkedIn").as_deref(), Some("https://www.linkedin.com/company/artcraft-ai"));
+    assert_eq!(sites, vec![WEBSITE_URL.to_string()], "{sites:?}");
+    for (name, url) in SOCIAL {
+        assert_eq!(click_opens(&mut h, name).as_deref(), Some(url));
+    }
 }
 
 /// An asset URL can come straight from GitHub's release JSON; it must not reach the opener when
@@ -3277,7 +3291,11 @@ fn discord_link_opens_app_when_discord_is_installed() {
     h.run_steps(6);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    assert_eq!(click_opens(&mut h, "Join the Discord").as_deref(), Some("discord://-/invite/artcraft"));
+    if artcraft_launcher_core::catalog::SHOW_DISCORD {
+        assert_eq!(click_opens(&mut h, "Join the Discord").as_deref(), Some(artcraft_launcher_core::catalog::DISCORD_APP_URL));
+    } else {
+        assert!(h.query_by_label("Join the Discord").is_none(), "no Discord link until Klima has a server");
+    }
 }
 
 #[test]
@@ -3299,7 +3317,10 @@ fn looks_again_at_installed_apps_every_few_minutes_not_every_frame() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -3375,7 +3396,10 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut host);
@@ -3385,9 +3409,9 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
         None,
     );
     h.run_steps(6);
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "ArtCraft Launcher 0.2.0 is available.");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "Klima Hub 0.2.0 is available.");
     assert_eq!(
-        h.query_all_by_label_contains("ArtCraft Launcher 0.2.0 is available").count(),
+        h.query_all_by_label_contains("Klima Hub 0.2.0 is available").count(),
         1,
         "the update title is announced once, not once by the icon and once by the heading"
     );
@@ -3416,9 +3440,9 @@ fn launcher_update_prompts_to_relaunch_with_updated_version() {
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     // Dialog pops up on launch with the update prompt
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "ArtCraft Launcher 0.2.0 is available.");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "Klima Hub 0.2.0 is available.");
     assert_eq!(
-        h.query_all_by_label_contains("ArtCraft Launcher 0.2.0 is available").count(),
+        h.query_all_by_label_contains("Klima Hub 0.2.0 is available").count(),
         1,
         "the update title is announced once, not once by the icon and once by the heading"
     );
@@ -3477,7 +3501,10 @@ fn feed_announcements_and_alerts_show_until_dismissed() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -3549,7 +3576,10 @@ fn automatic_updates_queue_installs_for_outdated_apps_and_launcher() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: true, notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: true, notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -3585,7 +3615,10 @@ fn automatic_updates_skip_a_release_without_a_download_here() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: true, notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: true, notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -3658,7 +3691,10 @@ fn a_freebsd_system_binary_is_not_offered_an_update_it_would_refuse() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: true, notify: true, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: true, notify: true, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             let mut host = Notices(host_notices.clone());
             if let Some(l) = state.as_mut() {
@@ -3705,7 +3741,10 @@ fn automatic_updates_are_disabled_by_default() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: false, notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { auto_update: false, notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -3741,7 +3780,10 @@ fn the_footer_names_the_services_behind_what_is_on_screen() {
                 if state.is_none()
                     && let Some(b) = backend.take()
                 {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -3759,12 +3801,12 @@ fn the_footer_names_the_services_behind_what_is_on_screen() {
     ready.run_steps(6);
     ready.get_by_label_contains("Checked ");
     let limited = Event::CheckFinished { at: NOW - 180, source: Source::GitHubApi, rate_limited_until: Some(NOW + 600) };
-    assert_eq!(footer(vec![limited.clone()]), "Checked 3 min ago · using ArtCraft API");
+    assert_eq!(footer(vec![limited.clone()]), "Checked 3 min ago · using Klima catalog");
     let from_github = vec![
         Event::Latest { app: "wordcraft".into(), latest: LatestRelease::Found(release("wordcraft", "0.3.1", NOW)), from: Origin::GitHub },
         limited,
     ];
-    assert_eq!(footer(from_github), "Checked 3 min ago · using ArtCraft API and GitHub");
+    assert_eq!(footer(from_github), "Checked 3 min ago · using Klima catalog and GitHub");
 }
 
 #[test]
@@ -3801,7 +3843,10 @@ fn custom_title_bar_has_window_buttons() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut FramelessHost);
@@ -4028,7 +4073,10 @@ fn a_press_on_the_window_edge_only_resizes() {
             if state.is_none()
                 && let Some(b) = backend.take()
             {
-                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                *state = Some(
+                    LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                        .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                );
             }
             if let Some(l) = state.as_mut() {
                 l.logic(&ui.ctx().clone(), &mut FramelessHost);
@@ -4284,12 +4332,13 @@ fn the_wide_sort_sits_beside_the_origin_tabs_in_both_views() {
         let (mut h, _) = harness(view, egui::Theme::Dark, true);
         h.set_size(egui::vec2(1600.0, 900.0));
         h.run_steps(8);
-        let community = h.get_by_label("Community").rect();
+        // The ArtCraft tab is the row's last origin tab.
+        let last_tab = h.get_by_label("ArtCraft").rect();
         let sorts: Vec<egui::Rect> = h.query_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Installed, Sort").map(|n| n.rect()).collect();
         assert_eq!(sorts.len(), 1, "{view:?}: one sort control");
         let sort = sorts[0];
-        assert!((sort.center().y - community.center().y).abs() < 2.0, "{view:?}: sort shares the tabs' row: {sort:?} vs {community:?}");
-        assert!(sort.left() >= community.right(), "{view:?}: sort follows the tabs");
+        assert!((sort.center().y - last_tab.center().y).abs() < 2.0, "{view:?}: sort shares the tabs' row: {sort:?} vs {last_tab:?}");
+        assert!(sort.left() >= last_tab.right(), "{view:?}: sort follows the tabs");
     }
 }
 
@@ -4325,7 +4374,7 @@ fn the_catalog_scroll_bar_runs_down_the_window_edge_from_under_the_header() {
     assert!(edge - bar.right() <= 2.0, "the bar is at the window's edge: {bar:?}, edge {edge}");
     let card = h.get_by_label("Image editing").rect();
     assert!(bar.left() - card.right() > 40.0, "the bar is clear of the cards' rail: {bar:?} vs {card:?}");
-    let toolbar = h.get_by_label("All apps").rect();
+    let toolbar = h.get_by_label("ArtCraft").rect();
     assert!(bar.top() <= toolbar.top(), "the bar starts above the toolbar, under the header: {bar:?} vs {toolbar:?}");
 }
 
@@ -4846,7 +4895,16 @@ fn every_page_opens_and_pages_through_its_pictures() {
     h.set_size(egui::vec2(1180.0, 3000.0));
     h.run_steps(8);
     for d in &artcraft_launcher_core::details::DETAILS {
-        let name = SUITE.iter().find(|a| a.id == d.id).map(|a| a.name).unwrap_or(d.id);
+        let app = SUITE.iter().find(|a| a.id == d.id);
+        let name = app.map(|a| a.name).unwrap_or(d.id);
+        // Each app's page opens from its own tab: Klima's apps or ArtCraft's.
+        let tab = match app.map(|a| a.source()) {
+            Some(artcraft_launcher_core::catalog::Source::Klima) => "Klima",
+            _ => "ArtCraft",
+        };
+        let tabs_row = h.get_by_label("ArtCraft").rect().center().y;
+        h.query_all_by_label(tab).find(|n| (n.rect().center().y - tabs_row).abs() < 2.0).expect("the origin tab").click();
+        h.run_steps(3);
         h.get_by_label(&format!("{name} details")).scroll_to_me();
         h.run_steps(3);
         h.get_by_label(&format!("{name} details")).click();
@@ -4935,7 +4993,10 @@ fn the_rate_limit_notice_never_runs_under_the_footer_links() {
                 if state.is_none()
                     && let Some(b) = backend.take()
                 {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -4951,13 +5012,16 @@ fn the_rate_limit_notice_never_runs_under_the_footer_links() {
         let checked = h.get_by_label_contains("Checked ").rect();
         // Cut short in a narrow window, but enough of it left to read.
         assert!(notice.width() >= 120.0 && notice.right() <= width, "{width}: notice {notice:?}");
-        // Everything on the footer's right: the website, GitHub and Discord icons and the social icons.
+        // Everything on the footer's right: the website and GitHub icons, Discord when shown, and the social icons.
+        use artcraft_launcher_core::catalog::{SHOW_DISCORD, SOCIAL};
+        let labels: Vec<&str> =
+            ["Website", "GitHub"].into_iter().chain(SHOW_DISCORD.then_some("Discord")).chain(SOCIAL.iter().map(|(name, _)| *name)).collect();
         let mut right = Vec::new();
-        for label in ["Website", "GitHub", "Discord", "X", "YouTube", "TikTok", "Instagram", "LinkedIn"] {
+        for label in labels.iter().copied() {
             // Centred on the notice's line: a card's "GitHub" link scrolled near the footer is not on it.
             right.extend(h.query_all_by_label(label).map(|n| n.rect()).filter(|r| (r.center().y - notice.center().y).abs() < 4.0));
         }
-        assert_eq!(right.len(), 8, "{width}: {right:?}");
+        assert_eq!(right.len(), labels.len(), "{width}: {right:?}");
         assert!(h.query_by_label_contains("Installing for").is_none(), "{width}: the footer no longer names the platform");
         for r in right {
             assert!(!r.intersects(notice), "{width}: notice {notice:?} overlaps {r:?}");
@@ -5030,7 +5094,8 @@ fn saved_filters_are_migrated_on_ui_construction() {
             downloads: Default::default(),
             clock: Rc::new(Cell::new(NOW)),
         };
-        let ui = LauncherUi::new(&egui::Context::default(), Box::new(backend), settings);
+        let ui = LauncherUi::new(&egui::Context::default(), Box::new(backend), settings)
+            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft);
         assert_eq!(ui.settings.filter, expected, "{saved}");
         assert_eq!(ui.settings.last_check, Some(NOW));
     }
@@ -5041,9 +5106,9 @@ fn saved_filters_are_migrated_on_ui_construction() {
 /// three widths that matter visually.
 fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: artcraft_launcher_ui_egui::TitleBar, theme: egui::Theme, width: f32) {
     let brand = h
-        .get_all_by_role_and_label(egui::accesskit::Role::Button, "ArtCraft")
+        .get_all_by_role_and_label(egui::accesskit::Role::Button, "Klima")
         .find(|n| n.rect().top() <= 20.0)
-        .expect("header ArtCraft home button")
+        .expect("header Klima home button")
         .rect();
     assert!((brand.height() - 62.0).abs() <= 1.0, "{bar:?} {width}: brand height {brand:?}");
     let header_bottom = brand.bottom();
@@ -5147,7 +5212,9 @@ fn short_window(reduce: Rc<Cell<bool>>) -> Harness<'static, Option<LauncherUi>> 
                     && let Some(b) = backend.take()
                 {
                     let settings = Settings { view: ViewMode::Grid, notify: false, ..Settings::default() };
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), settings));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), settings).with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut host);
@@ -5393,7 +5460,10 @@ fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
                 if state.is_none()
                     && let Some(b) = backend.take()
                 {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() }));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), Settings { notify: false, ..Settings::default() })
+                            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -6155,7 +6225,7 @@ fn wide_settings_columns_are_about_the_same_height() {
     assert_eq!(h.query_all_by_role(egui::accesskit::Role::Dialog).count(), 0, "Settings is an in-page route, not a modal");
     let rail = h.get_by_role_and_label(egui::accesskit::Role::Button, "General").rect();
     let body = h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Language").rect();
-    let aside = h.get_by_label("Quit ArtCraft Launcher").rect();
+    let aside = h.get_by_label("Quit Klima Hub").rect();
     assert!(rail.right() < body.left() && body.right() < aside.left(), "rail {rail:?}, body {body:?}, aside {aside:?}");
     assert!(aside.right() <= 1180.0, "aside stays inside window: {aside:?}");
     h.check_accessibility();
@@ -6630,11 +6700,11 @@ fn feature_flags_default_off_and_ai_agents_visible_on_stable() {
     h.get_by_label("Fonts");
     assert!(h.query_by_label("Extensions").is_none(), "Extensions tab must stay hidden when flag is off");
 
-    // Community dashed card hides the "Open Extensions" CTA when Extensions is off.
-    h.get_by_label("Community").click();
+    // Klima Hub has no "Add a community app" card (it led to ArtCraft's catalog), so no CTA either.
+    h.get_by_label("ArtCraft").click();
     h.run_steps(4);
-    h.get_by_label("Add a community app");
-    assert!(h.query_by_label("Open Extensions").is_none(), "Community CTA must stay hidden when Extensions flag is off");
+    assert!(h.query_by_label("Add a community app").is_none(), "Klima Hub offers no community-app card");
+    assert!(h.query_by_label("Open Extensions").is_none(), "no Extensions CTA on the catalog when Extensions flag is off");
 
     // Global Search omits the Extensions group when Extensions is off.
     if let Some(ui) = h.state_mut().as_mut() {
@@ -6685,11 +6755,11 @@ fn feature_flags_enable_extensions_ai_connections_and_themecraft_sync() {
     }
     h.run_steps(4);
 
-    // Extensions tab and Community CTA are visible when enabled.
+    // The Extensions tab is visible when enabled; the catalog still has no community-app card.
     h.get_by_label("Extensions");
-    h.get_by_label("Community").click();
+    h.get_by_label("ArtCraft").click();
     h.run_steps(4);
-    h.get_by_label("Open Extensions");
+    assert!(h.query_by_label("Add a community app").is_none(), "Klima Hub offers no community-app card");
 
     // Open Settings from Nightly: the Appearance CTA must return to Stable Extensions.
     h.state_mut().as_mut().unwrap().settings.nightly_enabled = true;
@@ -6879,17 +6949,21 @@ fn font_filter_dropdown_picks_a_source_inside_the_filters_popover() {
 fn at_scroll_zero_the_first_row_starts_whole_below_the_toolbar() {
     for scale in [1.0, 1.25, 1.5] {
         for view in [ViewMode::Grid, ViewMode::Table] {
-            for tab in ["All apps", "ArtCraft", "Community"] {
+            for tab in ["Klima", "ArtCraft"] {
                 let (mut h, _) = harness_at(view, egui::Theme::Dark, true, scale);
                 h.set_size(egui::vec2(1600.0, 900.0));
                 h.run_steps(8);
-                // "ArtCraft" also names the header's wordmark: take the tab on the All apps row.
-                let row = h.get_by_label("All apps").rect().center().y;
-                h.query_all_by_label(tab).find(|n| (n.rect().center().y - row).abs() < 2.0).expect("the origin tab").click();
+                // "Klima" also names the header's wordmark: take the tab on the ArtCraft tab's row.
+                let row = h.get_by_label("ArtCraft").rect().center().y;
+                let on_row = |h: &Harness<'static, Option<LauncherUi>>, label: &str| {
+                    h.query_all_by_label(label).find(|n| (n.rect().center().y - row).abs() < 2.0).expect("the origin tab").rect()
+                };
+                let target = on_row(&h, tab);
+                h.query_all_by_label(tab).find(|n| n.rect() == target).expect("the origin tab").click();
                 h.run_steps(8);
-                let toolbar = ["All apps", "Community"]
+                let toolbar = ["Klima", "ArtCraft"]
                     .iter()
-                    .map(|l| h.get_by_label(l).rect())
+                    .map(|l| on_row(&h, l))
                     .chain(h.query_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Installed, Sort").map(|n| n.rect()))
                     .fold(egui::Rect::NOTHING, |a, b| a.union(b));
                 snapshot(&mut h, &format!("first-row-{scale}-{view:?}-{}", tab.replace(' ', "-")));
@@ -6925,11 +6999,8 @@ fn redesigned_header_adapts_below_1200_px_and_moves_search_when_narrow() {
         h.run_steps(6);
         assert!(h.query_by_label("Craft App Suite").is_none(), "{width}: legacy 48px header must stay retired");
         assert!(h.query_by_label("Show apps as a table").is_none(), "{width}: legacy view toggle must stay retired");
-        let brand = h
-            .get_all_by_role_and_label(egui::accesskit::Role::Button, "ArtCraft")
-            .find(|n| n.rect().top() <= 20.0)
-            .expect("header brand button")
-            .rect();
+        let brand =
+            h.get_all_by_role_and_label(egui::accesskit::Role::Button, "Klima").find(|n| n.rect().top() <= 20.0).expect("header brand button").rect();
         assert!((brand.height() - 62.0).abs() <= 1.0, "{width}: brand height {brand:?}");
         let header_bottom = brand.bottom();
         let apps = h.get_by_label("Apps").rect();
@@ -7129,7 +7200,7 @@ fn settings_stays_in_page_and_adapts_across_narrow_breakpoints() {
         assert_eq!(h.query_all_by_role(egui::accesskit::Role::Dialog).count(), 0, "{width}: Settings must never fall back to a modal");
         let rail = h.get_by_role_and_label(egui::accesskit::Role::Button, "General").rect();
         let body = h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Language").rect();
-        let aside = h.get_by_label("Quit ArtCraft Launcher").rect();
+        let aside = h.get_by_label("Quit Klima Hub").rect();
         for (name, rect) in [("rail", rail), ("body", body), ("aside", aside)] {
             assert!(rect.left() >= 0.0 && rect.right() <= width + 0.5, "{width}: {name} {rect:?}");
         }

@@ -14,7 +14,7 @@ check_packages() {
   local arch="$1" target="$2" floor="$3" expected="$4" deb_arch="$5"
   local work="$TMP/$arch-${floor:-default}" deb actual_arch deb_requires rpm_requires
   mkdir -p "$work/target/$target/release"
-  printf '#!/bin/sh\necho "ArtCraft Launcher packaging fixture"\n' >"$work/target/$target/release/artcraft-launcher"
+  printf '#!/bin/sh\necho "Klima Hub packaging fixture"\n' >"$work/target/$target/release/artcraft-launcher"
   chmod +x "$work/target/$target/release/artcraft-launcher"
   # The packages ship the craft-ai-mcp gateway beside the launcher (Settings › AI agents).
   printf '#!/bin/sh\necho "craft-ai-mcp packaging fixture"\n' >"$work/target/$target/release/craft-ai-mcp"

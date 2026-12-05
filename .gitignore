@@ -9,3 +9,6 @@ builds/
 /temp
 /craft-fonts
 result
+
+# Klima Hub: never commit the catalog signing key
+*signing-key*.pem

@@ -13,6 +13,16 @@ pub enum AppKind {
     Community,
 }
 
+/// Where an app comes from in Klima Hub: Klima's own apps (repositories under [`GITHUB_OWNER`]),
+/// or ArtCraft's apps that Klima lists beside them (see `catalog/generate.py`). The two are shown
+/// on separate tabs; how an app installs still follows its [`AppKind`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Source {
+    #[default]
+    Klima,
+    ArtCraft,
+}
+
 /// One app in the suite.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CraftApp {
@@ -58,6 +68,20 @@ pub struct CraftApp {
 }
 
 impl CraftApp {
+    /// Klima's own app when its repository is under [`GITHUB_OWNER`]; ArtCraft's otherwise.
+    pub fn source(&self) -> Source {
+        match self.repo.split_once('/') {
+            Some((owner, _)) if owner.eq_ignore_ascii_case(GITHUB_OWNER) => Source::Klima,
+            _ => Source::ArtCraft,
+        }
+    }
+
+    /// A community app from ArtCraft's catalog, made by neither Klima nor ArtCraft: what the
+    /// "Hide community apps" setting hides. Klima's own apps are never hidden by it.
+    pub fn is_third_party(&self) -> bool {
+        self.kind == AppKind::Community && self.source() == Source::ArtCraft
+    }
+
     /// This app has a separate Nightly destination on every host, even where installation refuses.
     /// Every official Craft App in the signed catalog uses the separate Nightly channel; community
     /// apps and the launcher itself keep the ordinary version picker.
@@ -161,44 +185,45 @@ const fn app(
 // The bundled suite, in website display order, then the approved community apps.
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
-/// The Apple Developer team that signs every official Craft App and ArtCraft Launcher (Learning
+/// The Apple Developer team that signs every official Craft App and Klima Hub (Learning
 /// Machines LLC): the macOS side of the Windows publisher check.
 pub const ARTCRAFT_TEAM_ID: &str = "DJ6XS33FX8";
 
 /// ArtCraft's website.
-pub const WEBSITE_URL: &str = "https://getartcraft.com";
+pub const WEBSITE_URL: &str = "https://github.com/klima-open-source/klima-hub";
 /// The GitHub account every official Craft App's repository lives under. The release feed can
 /// only move an app within it; a community app installs from its own repo, pinned in [`SUITE`].
-pub const GITHUB_OWNER: &str = "storytold";
-/// ArtCraft on GitHub: every Craft App's source.
-pub const GITHUB_URL: &str = "https://github.com/storytold";
+pub const GITHUB_OWNER: &str = "klima-open-source";
+/// The GitHub account ArtCraft's own Craft Apps live under (the ArtCraft tab's official apps).
+pub const ARTCRAFT_GITHUB_OWNER: &str = "storytold";
+/// Klima on GitHub: Klima Hub's and Klima's apps' source.
+pub const GITHUB_URL: &str = "https://github.com/klima-open-source";
 /// ArtCraft's social accounts: (service, URL). Shown as small icons, less prominent than Discord.
-pub const SOCIAL: [(&str, &str); 5] = [
-    ("X", "https://x.com/get_artcraft"),
-    ("Instagram", "https://www.instagram.com/officialartcraftstudios"),
-    ("LinkedIn", "https://www.linkedin.com/company/artcraft-ai"),
-    ("YouTube", "https://www.youtube.com/@OfficialArtcraftStudios"),
-    ("TikTok", "https://www.tiktok.com/@artcraft.studios"),
-];
+// Klima Hub: no social accounts yet; add (service, URL) rows here (icons in `assets/social/`).
+pub const SOCIAL: [(&str, &str); 0] = [];
 
-/// The ArtCraft community on Discord.
+/// Klima Hub shows no Discord link until Klima has a community server: set [`DISCORD_URL`] and
+/// [`DISCORD_APP_URL`] to its invite and this to `true`.
+pub const SHOW_DISCORD: bool = false;
+
+/// The community Discord (unused while [`SHOW_DISCORD`] is `false`).
 pub const DISCORD_URL: &str = "https://discord.gg/artcraft";
 /// Deep link into the Discord application for the ArtCraft server invite.
 pub const DISCORD_APP_URL: &str = "discord://-/invite/artcraft";
 
-/// ArtCraft Launcher itself, described like a Craft App so it can update itself with the same
+/// Klima Hub itself, described like a Craft App so it can update itself with the same
 /// machinery (asset names `artcraft-launcher-<ver>-…`, bundle id `ai.storyteller.artcraft-launcher`,
-/// `ArtCraft Launcher.app`). Not part of [`SUITE`].
+/// `Klima Hub.app`). Not part of [`SUITE`].
 pub const LAUNCHER: CraftApp = app(
     "artcraft-launcher",
-    "ArtCraft Launcher",
-    "Installs and updates the Craft App Suite",
+    "Klima Hub",
+    "Installs and updates Klima's open-source apps",
     [[0x0b, 0x0b, 0x0c], [0x0b, 0x0b, 0x0c], [0xf2, 0xf1, 0xee]],
-    "storytold/craft-launcher",
+    "klima-open-source/klima-hub",
 );
 
 /// The launcher's own repo, checked so it can say when a newer launcher is out.
-pub const LAUNCHER_REPO: &str = "storytold/craft-launcher";
+pub const LAUNCHER_REPO: &str = "klima-open-source/klima-hub";
 /// The launcher's own asset stem.
 pub const LAUNCHER_ID: &str = "artcraft-launcher";
 
@@ -235,6 +260,11 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), SUITE.len());
         for a in &SUITE {
+            // Klima's own apps keep their upstream id under a Klima name (Kligma is `figcraft`).
+            if a.source() == Source::Klima {
+                assert!(a.repo.starts_with(&format!("{GITHUB_OWNER}/")), "{} is Klima's", a.id);
+                continue;
+            }
             // `Craft Anything` is `craft-anything`.
             assert_eq!(a.name.to_lowercase().replace(' ', "-"), a.id);
             match a.kind {
@@ -268,6 +298,10 @@ mod tests {
             }
             let repository = entry["repository"].as_str().unwrap_or_else(|| panic!("{id} has no repository"));
             let app = CraftApp::by_id(id).unwrap_or_else(|| panic!("{id} is not in the catalog"));
+            // An app Klima forked is listed as Klima's own instead of ArtCraft's (Kligma).
+            if app.source() == Source::Klima {
+                continue;
+            }
             assert!(app.kind == AppKind::Official && app.repo == repository, "{id} is not the official {repository} app");
             assert!(app.has_separate_nightly_channel(), "{id} is in the registry but not the separate Nightly channel");
         }

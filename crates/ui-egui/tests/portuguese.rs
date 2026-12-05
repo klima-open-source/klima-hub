@@ -93,7 +93,10 @@ fn harness(view: ViewMode) -> Harness<'static, Option<LauncherUi>> {
                 if state.is_none()
                     && let Some(b) = backend.take()
                 {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), settings.clone()));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), settings.clone())
+                            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut NoHost);

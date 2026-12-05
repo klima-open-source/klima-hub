@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Build, sign and package ArtCraft Launcher for Windows.
+  Build, sign and package Klima Hub for Windows.
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
@@ -32,7 +32,7 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Pkg = 'artcraft-launcher'          # cargo package and binary
 $GatewayPkg = 'artcraft-launcher-mcp' # cargo package of the shipped craft-ai-mcp gateway
 $GatewayExe = 'craft-ai-mcp.exe'
-$AppName = 'ArtCraft Launcher'      # display name
+$AppName = 'Klima Hub'      # display name
 
 function Invoke-Native([string] $What, [scriptblock] $Block) {
   Write-Output "==> $What"

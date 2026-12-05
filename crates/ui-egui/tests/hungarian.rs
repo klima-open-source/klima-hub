@@ -108,7 +108,10 @@ fn harness_on(view: ViewMode, os: Os) -> Harness<'static, Option<LauncherUi>> {
                 if state.is_none()
                     && let Some(b) = backend.take()
                 {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), settings.clone()));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), settings.clone())
+                            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut DesktopHost);
@@ -171,19 +174,23 @@ fn check_settings_layout() {
         // Switch back to General and verify community links and Quit stay reachable without overlap.
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Általános").click();
         h.run_steps(8);
-        h.get_by_label("Kilépés az ArtCraft Launcherből").scroll_to_me();
+        h.get_by_label("Kilépés a Klima Hubból").scroll_to_me();
         h.run_steps(8);
-        let quit = h.get_by_label("Kilépés az ArtCraft Launcherből").rect();
+        let quit = h.get_by_label("Kilépés a Klima Hubból").rect();
         assert!(screen.contains_rect(quit), "{width}x{height}: Quit is clipped: {quit:?}");
         assert!(!done.intersects(quit));
-        h.get_by_label("Csatlakozás a Discordhoz").scroll_to_me();
+        // Klima Hub's community row: Website and GitHub, then Discord and the social icons when it has them.
+        let first = if artcraft_launcher_core::catalog::SHOW_DISCORD { "Csatlakozás a Discordhoz" } else { "Webhely" };
+        h.get_by_label(first).scroll_to_me();
         h.run_steps(8);
-        let discord = h.get_by_label("Csatlakozás a Discordhoz").rect();
-        assert!(screen.contains_rect(discord), "community links must be reachable by scrolling");
-        let mut links = vec![discord];
-        for label in ["Webhely", "GitHub", "X", "Instagram", "LinkedIn", "YouTube", "TikTok"] {
+        let anchor = h.get_by_label(first).rect();
+        assert!(screen.contains_rect(anchor), "community links must be reachable by scrolling");
+        let mut links = vec![anchor];
+        let others =
+            ["Webhely", "GitHub"].into_iter().filter(|l| *l != first).chain(artcraft_launcher_core::catalog::SOCIAL.iter().map(|(name, _)| *name));
+        for label in others {
             let candidates: Vec<_> =
-                h.query_all_by_label(label).map(|n| n.rect()).filter(|r| r.top() >= discord.top() - 1.0 && r.height() > 20.0).collect();
+                h.query_all_by_label(label).map(|n| n.rect()).filter(|r| r.top() >= anchor.top() - 1.0 && r.height() > 20.0).collect();
             assert_eq!(candidates.len(), 1, "{width}x{height}: settings link {label}: {candidates:?}");
             links.extend(candidates);
         }

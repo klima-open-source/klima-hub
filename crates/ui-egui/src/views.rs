@@ -1,7 +1,6 @@
 //! The header, toolbar, footer, the grid of cards and the table, laid out like the apps page on
 //! getartcraft.com: hairline cells, mono labels and square controls.
 
-use artcraft_launcher_core::catalog::AppKind;
 use artcraft_launcher_core::details::AppDetails;
 use artcraft_launcher_core::platform::pick_asset;
 use artcraft_launcher_core::protocol::{Command, JobPhase};
@@ -151,7 +150,7 @@ fn update_split<'a>(ui: &Ui, place: Place, main_w: f32, open: &'a str, update: &
 /// Why a newer release noted beside an installed copy isn't offered as an update: `newer` from
 /// [`LauncherUi::out_of_reach`].
 fn out_of_reach_tip(newer: Option<String>) -> Option<String> {
-    Some(fmt(tl!("{latest} is out, but ArtCraft Launcher can't install it over this copy."), &[("latest", &newer?)]))
+    Some(fmt(tl!("{latest} is out, but Klima Hub can't install it over this copy."), &[("latest", &newer?)]))
 }
 
 /// The height of a table row.
@@ -228,7 +227,7 @@ impl LauncherUi {
         let choices = header_page_choices(nightly_visible, self.flags.extensions);
         let tab_sizes = header_page_sizes(&choices, nightly_visible, wide_desktop);
         let tabs_w = header_pages_width(ui, &choices, &tab_sizes);
-        let logo_h = 16.5;
+        let logo_h = 26.0;
         let logo = vec2(logo_h * crate::icons::ARTCRAFT_LOGO_ASPECT, logo_h);
         let side_pad = if bar == TitleBar::MacOs {
             8.0
@@ -265,7 +264,7 @@ impl LauncherUi {
             let (cell, _) = ui.allocate_exact_size(vec2(brand_w, h), Sense::hover());
             let logo_rect = if compact_brand {
                 let rect = Rect::from_center_size(cell.center(), vec2(28.0, 28.0));
-                egui::Image::new(crate::icons::artcraft_mark()).alt_text(tl!("ArtCraft")).paint_at(ui, rect);
+                egui::Image::new(crate::icons::artcraft_mark()).alt_text(tl!("Klima")).paint_at(ui, rect);
                 rect
             } else {
                 let logo_center = if wide_desktop {
@@ -274,11 +273,11 @@ impl LauncherUi {
                     egui::pos2(cell.left() + side_pad + logo.x / 2.0, cell.center().y)
                 };
                 let rect = Rect::from_center_size(logo_center, logo);
-                egui::Image::new(crate::icons::artcraft_logo(t.dark)).alt_text(tl!("ArtCraft")).paint_at(ui, rect);
+                egui::Image::new(crate::icons::artcraft_logo(t.dark)).alt_text(tl!("Klima")).paint_at(ui, rect);
                 rect
             };
             let home = ui.interact(cell, ui.scope_id().with("brand-home"), Sense::click());
-            home.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("ArtCraft")));
+            home.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Klima")));
             if home.has_focus() {
                 widgets::paint_focus_ring(ui, logo_rect.expand(4.0), &t);
             }
@@ -337,19 +336,15 @@ impl LauncherUi {
     }
 
     fn origin_tabs(&mut self, ui: &mut Ui) {
-        if !self.settings.hide_community_apps {
-            let options = [(None, tl!("All apps")), (Some(AppKind::Official), tl!("ArtCraft")), (Some(AppKind::Community), tl!("Community"))];
-            let cells = options.map(|(kind, label)| (kind, widgets::Cell { label, tip: label, count: None }));
-            let sizes = if ui.available_width() >= 680.0 {
-                [vec2(96.0, 36.0), vec2(80.0, 36.0), vec2(136.0, 36.0)]
-            } else {
-                [vec2(0.0, 36.0), vec2(0.0, 36.0), vec2(0.0, 36.0)]
-            };
-            widgets::cells_with_focus(ui, &mut self.origin_filter, &cells, 0.0, false, &sizes);
-        }
+        use artcraft_launcher_core::catalog::Source;
+        // Klima's own apps, and ArtCraft's apps that Klima hasn't forked, on separate tabs.
+        let options = [(Source::Klima, tl!("Klima")), (Source::ArtCraft, tl!("ArtCraft"))];
+        let cells = options.map(|(source, label)| (source, widgets::Cell { label, tip: label, count: None }));
+        let sizes = if ui.available_width() >= 680.0 { [vec2(96.0, 36.0), vec2(104.0, 36.0)] } else { [vec2(0.0, 36.0), vec2(0.0, 36.0)] };
+        widgets::cells_with_focus(ui, &mut self.origin_filter, &cells, 0.0, false, &sizes);
     }
 
-    /// A banner over the toolbar when a newer ArtCraft Launcher release is known: either the
+    /// A banner over the toolbar when a newer Klima Hub release is known: either the
     /// update-in-place controls, or a plain link when this build can't update itself.
     fn launcher_update_banner(&mut self, ui: &mut Ui, t: &Tokens, r: &artcraft_launcher_core::Release) {
         egui::Frame::new()
@@ -361,7 +356,7 @@ impl LauncherUi {
                     widgets::tag(ui, tl!("Update"), t.accent, Color32::WHITE);
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(fmt(tl!("ArtCraft Launcher {version} is available."), &[("version", &r.version_label())]))
+                        RichText::new(fmt(tl!("Klima Hub {version} is available."), &[("version", &r.version_label())]))
                             .family(theme::medium())
                             .color(t.ink_strong),
                     );
@@ -980,8 +975,8 @@ impl LauncherUi {
     fn toolbar_update_candidate(&self, entry: &AppEntry) -> bool {
         self.in_filter(entry, Filter::Updates)
             && entry.job.is_none()
-            && (self.settings.hide_community_apps || self.origin_filter.is_none_or(|kind| entry.app.kind == kind))
-            && !(self.settings.hide_community_apps && entry.app.kind == AppKind::Community)
+            && self.origin_filter == entry.app.source()
+            && !(self.settings.hide_community_apps && entry.app.is_third_party())
     }
 
     /// Update every eligible app; used in the compact and full-width toolbars. With batched
@@ -1009,20 +1004,19 @@ impl LauncherUi {
         // Every link is an icon, reading Website, GitHub, Discord, then the social accounts.
         let named =
             |name: &'static str, label: &str, url: &'static str| widgets::IconLink { name, label: label.to_string(), tip: label.to_string(), url };
-        let mut links = vec![
-            named("Website", tl!("Website"), WEBSITE_URL),
-            named("GitHub", tl!("GitHub"), GITHUB_URL),
-            widgets::IconLink {
+        let mut links = vec![named("Website", tl!("Website"), WEBSITE_URL), named("GitHub", tl!("GitHub"), GITHUB_URL)];
+        if artcraft_launcher_core::catalog::SHOW_DISCORD {
+            links.push(widgets::IconLink {
                 name: "Discord",
                 label: tl!("Discord").to_string(),
-                tip: tl!("Join the ArtCraft community on Discord").to_string(),
+                tip: tl!("Join the Klima community on Discord").to_string(),
                 url: self.discord_url,
-            },
-        ];
+            });
+        }
         links.extend(SOCIAL.iter().map(|(name, url)| widgets::IconLink {
             name,
             label: (*name).to_string(),
-            tip: fmt(tl!("ArtCraft on {name}"), &[("name", name)]),
+            tip: fmt(tl!("Klima on {name}"), &[("name", name)]),
             url,
         }));
         let icon = 13.0;
@@ -1115,7 +1109,7 @@ impl LauncherUi {
                 ui.add_space(28.0);
             }
         }
-        self.grid_block(ui, rest, self.origin_filter == Some(AppKind::Community) && self.search.is_empty());
+        self.grid_block(ui, rest, false);
         ui.add_space(24.0);
     }
 
@@ -2385,7 +2379,7 @@ mod tests {
         Release {
             tag: "v0.4.1".into(),
             version: None,
-            name: "ArtCraft Launcher v0.4.1".into(),
+            name: "Klima Hub v0.4.1".into(),
             published_at: None,
             html_url: "https://github.com/storytold/craft-launcher/releases/tag/v0.4.1".into(),
             notes: String::new(),

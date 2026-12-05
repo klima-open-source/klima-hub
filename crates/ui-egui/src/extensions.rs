@@ -114,7 +114,7 @@ impl Extensions {
         }
         ui.label(tl!("Publisher"));
         ui.horizontal(|ui| {
-            for (value, label) in [(None, tl!("All")), (Some(true), tl!("ArtCraft")), (Some(false), tl!("Community"))] {
+            for (value, label) in [(None, tl!("All")), (Some(true), tl!("Official")), (Some(false), tl!("Community"))] {
                 ui.selectable_value(&mut self.publisher, value, label);
             }
         });
@@ -196,7 +196,7 @@ impl Extensions {
                     }
                 }
                 if let Some(official) = self.publisher
-                    && ui.button(format!("{} ×", if official { tl!("ArtCraft") } else { tl!("Community") })).clicked()
+                    && ui.button(format!("{} ×", if official { tl!("Official") } else { tl!("Community") })).clicked()
                 {
                     self.publisher = None;
                 }
@@ -312,7 +312,10 @@ impl Extensions {
                         ui.spacing_mut().item_spacing.x = 12.0;
                         let tile = ((ui.available_width() + 12.0) / count as f32 - 12.0).clamp(108.0, 160.0);
                         for host in hosts.iter().take(8) {
-                            let app = artcraft_launcher_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(host));
+                            // A host names an app by its display name or its id (`figcraft` is Kligma in Klima Hub).
+                            let app = artcraft_launcher_core::SUITE
+                                .iter()
+                                .find(|app| app.name.eq_ignore_ascii_case(host) || app.id.eq_ignore_ascii_case(host));
                             let label = app.map_or(*host, |app| app.name);
                             let mut button = egui::Button::new(label);
                             if let Some(image) = app.and_then(|app| crate::icons::app_image(ui.ctx(), app.id, true)) {

@@ -11,8 +11,16 @@ use ed25519_dalek::{Signature, VerifyingKey, pkcs8::DecodePublicKey};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-const CATALOG_URL: &str = "https://getartcraft.com/launcher-catalog.toml";
-const SIGNATURE_URL: &str = "https://getartcraft.com/launcher-catalog.toml.sig";
+const CATALOG_URL: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-catalog.toml";
+const SIGNATURE_URL: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-catalog.toml.sig";
+
+/// Klima Hub builds from the catalog in this repo (`catalog/`) unless `ARTCRAFT_CATALOG_DIR` says otherwise.
+fn catalog_dir() -> Option<PathBuf> {
+    match env::var("ARTCRAFT_CATALOG_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => Some(PathBuf::from(dir)),
+        _ => env::var_os("CARGO_MANIFEST_DIR").map(|m| PathBuf::from(m).join("../../catalog")).filter(|d| d.join("launcher-catalog.toml").is_file()),
+    }
+}
 const PUBLIC_KEY_PEM: &str = include_str!("assets/launcher-catalog-public-key.pem");
 const MAX_CATALOG_BYTES: usize = 1 << 20;
 const MAX_SIGNATURE_BYTES: usize = 128;
@@ -149,10 +157,7 @@ fn load_verified_catalog(agent: &ureq::Agent, cache: &Path, key: &VerifyingKey) 
     let cached_toml = cache.join("launcher-catalog.toml");
     let cached_sig = cache.join("launcher-catalog.toml.sig");
 
-    if let Ok(override_dir) = env::var("ARTCRAFT_CATALOG_DIR")
-        && !override_dir.trim().is_empty()
-    {
-        let dir = PathBuf::from(override_dir);
+    if let Some(dir) = catalog_dir() {
         let toml = fs::read(dir.join("launcher-catalog.toml"))?;
         let sig = fs::read(dir.join("launcher-catalog.toml.sig"))?;
         verify_signature(&toml, &sig, key)?;
@@ -194,10 +199,8 @@ fn load_verified_icon(agent: &ureq::Agent, cache: &Path, app: &App) -> Result<Ve
         return Ok(bytes);
     }
 
-    if let Ok(override_dir) = env::var("ARTCRAFT_CATALOG_DIR")
-        && !override_dir.trim().is_empty()
-    {
-        let candidate = PathBuf::from(override_dir).join("launcher-app-icons").join(format!("{}-{}.png", app.id, app.icon_sha256));
+    if let Some(dir) = catalog_dir() {
+        let candidate = dir.join("launcher-app-icons").join(format!("{}-{}.png", app.id, app.icon_sha256));
         if let Ok(bytes) = fs::read(&candidate)
             && sha256_hex(&bytes) == app.icon_sha256
         {
@@ -219,10 +222,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-env-changed=ARTCRAFT_CATALOG_DIR");
     println!("cargo:rerun-if-env-changed=ARTCRAFT_CATALOG_CACHE_DIR");
     // The override directory's catalog, signature and icons can change under an unchanged value.
-    if let Ok(override_dir) = env::var("ARTCRAFT_CATALOG_DIR")
-        && !override_dir.trim().is_empty()
-    {
-        println!("cargo:rerun-if-changed={override_dir}");
+    if let Some(dir) = catalog_dir() {
+        println!("cargo:rerun-if-changed={}", dir.display());
     }
 
     let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("OUT_DIR missing")?);
@@ -298,6 +299,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     apps.push_str("];\n");
     details.push_str("];\n");
+    if !manifest.apps.iter().any(|a| a.details.as_ref().is_some_and(|d| !d.shots.is_empty())) {
+        // A catalog with no screenshots (Klima Hub's, for now) still keeps `shot` in use.
+        details.push_str("const _: fn(&'static str, &'static str) -> Shot = shot;\n");
+    }
     icons.push_str("        _ => return None,\n    })\n}\n");
 
     fs::write(out.join("catalog.rs"), apps)?;

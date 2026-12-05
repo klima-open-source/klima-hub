@@ -240,7 +240,7 @@ impl LauncherUi {
             });
             context_card(ui, "ThemeCraft", 272.0, |ui| {
                 let t = Tokens::get(ui.ctx());
-                ui.label("ArtCraft");
+                ui.label("Klima");
                 ui.horizontal(|ui| {
                     for fill in [t.bg, t.surface, t.control, t.line, t.accent, t.ink] {
                         let (rect, _) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
@@ -270,12 +270,12 @@ impl LauncherUi {
             });
             return;
         }
-        context_card(ui, tl!("ArtCraft Launcher"), 0.0, |ui| {
+        context_card(ui, tl!("Klima Hub"), 0.0, |ui| {
             ui.label(format!("{} {}", tl!("Version"), env!("CARGO_PKG_VERSION")));
             if let Some(platform) = self.platform {
                 ui.label(platform.label());
             }
-            if self.caps.manage_apps && widgets::button(ui, tl!("Quit ArtCraft Launcher"), Kind::Secondary, 0.0).clicked() {
+            if self.caps.manage_apps && widgets::button(ui, tl!("Quit Klima Hub"), Kind::Secondary, 0.0).clicked() {
                 host.quit();
             }
         });
@@ -650,12 +650,12 @@ impl LauncherUi {
                 ui.add_enabled_ui(host.has_tray() && self.settings.close_to_tray, |ui| {
                     ui.add(crate::toggle::Toggle::new(
                         &mut self.settings.hide_from_dock_when_hidden,
-                        tl!("Hide ArtCraft Launcher from the Dock while in the background"),
+                        tl!("Hide Klima Hub from the Dock while in the background"),
                     ));
                 });
             }
             if let Some(mut on) = host.login_item()
-                && ui.add(crate::toggle::Toggle::new(&mut on, tl!("Start ArtCraft Launcher when I log in"))).changed()
+                && ui.add(crate::toggle::Toggle::new(&mut on, tl!("Start Klima Hub when I log in"))).changed()
                 && let Err(e) = host.set_login_item(on)
             {
                 self.toast_from_ui(fmt(tl!("Couldn't change the login item: {e}"), &[("e", &e)]), true);
@@ -668,11 +668,13 @@ impl LauncherUi {
     fn settings_community(&mut self, ui: &mut Ui) {
         let t = Tokens::get(ui.ctx());
         sheet::panel(ui, tl!("Community"), |ui| {
-            ui.label(RichText::new(tl!("Questions, ideas and news from the ArtCraft team")).color(t.muted));
+            ui.label(RichText::new(tl!("Questions, ideas and news from the Klima team")).color(t.muted));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 use artcraft_launcher_core::catalog::{GITHUB_URL, WEBSITE_URL};
-                if widgets::button(ui, tl!("Join the Discord"), Kind::Primary, 0.0).on_hover_text(self.discord_url).clicked() {
+                if artcraft_launcher_core::catalog::SHOW_DISCORD
+                    && widgets::button(ui, tl!("Join the Discord"), Kind::Primary, 0.0).on_hover_text(self.discord_url).clicked()
+                {
                     widgets::open_external_link(ui.ctx(), self.discord_url);
                 }
                 if widgets::button(ui, tl!("Website"), Kind::Secondary, 0.0).on_hover_text(WEBSITE_URL).clicked() {
@@ -750,16 +752,16 @@ impl LauncherUi {
             });
             appearance_row(ui, tl!("Theme"), tl!("Launcher color palette."), |ui, label| {
                 if self.flags.themecraft_sync {
-                    let mut selected = "ArtCraft";
+                    let mut selected = "Klima";
                     egui::ComboBox::from_id_salt("appearance-theme")
                         .selected_text(selected)
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut selected, "ArtCraft", "ArtCraft");
+                            ui.selectable_value(&mut selected, "Klima", "Klima");
                         })
                         .response
                         .labelled_by(label);
                 } else {
-                    ui.label("ArtCraft");
+                    ui.label("Klima");
                 }
             });
             appearance_row(ui, tl!("Density"), tl!("Comfortable gives controls more room."), |ui, _| {

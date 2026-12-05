@@ -17,7 +17,7 @@ use ed25519_dalek::VerifyingKey;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Deserializer};
 
-use crate::catalog::{CraftApp, GITHUB_OWNER};
+use crate::catalog::{ARTCRAFT_GITHUB_OWNER, CraftApp, GITHUB_OWNER};
 use crate::hosted_catalog::{CATALOG_URL, MAX_CATALOG_BYTES, SIGNATURE_URL, check_signature, pinned_key};
 use crate::release::{self, Asset, Release, truncate};
 use crate::time::parse_rfc3339;
@@ -184,8 +184,8 @@ impl Feed {
         self
     }
 
-    /// The repo to ask GitHub about for `app`, following the feed's repo renames. Always under
-    /// [`GITHUB_OWNER`]: the feed can move an app within ArtCraft's account, never out of it.
+    /// The repo to ask GitHub about for `app`, following the feed's repo renames. A rename stays
+    /// within one account (Klima's or ArtCraft's): the feed can never move an app out of it.
     pub fn repo_for(&self, app: &CraftApp) -> String {
         let mut repo = app.repo.to_string();
         // Follow a chain of moves (a → b → c), without looping forever.
@@ -580,15 +580,28 @@ struct RawRepoRename {
 }
 
 impl RawRepoRename {
-    /// `None` unless both names are `owner/name` under [`GITHUB_OWNER`]. A feed that could send
-    /// an app's downloads to someone else's repository would make its checksums worthless (#90).
+    /// `None` unless both names are `owner/name` under the same account, and that account is
+    /// Klima's ([`GITHUB_OWNER`]) or ArtCraft's ([`ARTCRAFT_GITHUB_OWNER`]), so ArtCraft's apps keep
+    /// following their renames in Klima Hub. A feed that could send an app's downloads to someone
+    /// else's repository would make its checksums worthless (#90).
     fn into_rename(self) -> Option<RepoRename> {
-        let ok = |r: &str| {
+        let owner = |r: &str| -> Option<String> {
             let mut parts = r.split('/');
-            matches!((parts.next(), parts.next(), parts.next()), (Some(a), Some(b), None) if a.eq_ignore_ascii_case(GITHUB_OWNER) && !b.is_empty() && b != "." && b != ".."
-          && r.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_./".contains(&c)))
+            match (parts.next(), parts.next(), parts.next()) {
+                (Some(a), Some(b), None)
+                    if [GITHUB_OWNER, ARTCRAFT_GITHUB_OWNER].iter().any(|o| a.eq_ignore_ascii_case(o))
+                        && !b.is_empty()
+                        && b != "."
+                        && b != ".."
+                        && r.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_./".contains(&c)) =>
+                {
+                    Some(a.to_ascii_lowercase())
+                }
+                _ => None,
+            }
         };
-        (ok(&self.old_name) && ok(&self.new_name)).then(|| RepoRename {
+        let same_owner = matches!((owner(&self.old_name), owner(&self.new_name)), (Some(a), Some(b)) if a == b);
+        same_owner.then(|| RepoRename {
             old_repo: self.old_name,
             new_repo: self.new_name,
             renamed_at: self.renamed_at.as_deref().and_then(parse_rfc3339),
@@ -902,15 +915,15 @@ repo = "storytold/photocraft"
 
 [launcher]
 id = "artcraft-launcher"
-repo = "storytold/craft-launcher"
+repo = "klima-open-source/klima-hub"
 [launcher.releases.stable]
 tag = "v0.20.4"
 version = "0.20.4"
-html_url = "https://github.com/storytold/craft-launcher/releases/tag/v0.20.4"
+html_url = "https://github.com/klima-open-source/klima-hub/releases/tag/v0.20.4"
 prerelease = false
 [[launcher.releases.stable.assets]]
 name = "artcraft-launcher-0.20.4-macos-universal.dmg"
-download_url = "https://github.com/storytold/craft-launcher/releases/download/v0.20.4/artcraft-launcher-0.20.4-macos-universal.dmg"
+download_url = "https://github.com/klima-open-source/klima-hub/releases/download/v0.20.4/artcraft-launcher-0.20.4-macos-universal.dmg"
 sha256 = "{HASH}"
 
 [[apps]]

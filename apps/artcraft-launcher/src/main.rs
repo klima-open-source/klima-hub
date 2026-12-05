@@ -1,4 +1,4 @@
-//! ArtCraft Launcher: install, update and open the Craft App Suite.
+//! Klima Hub: install, update and open the Craft App Suite.
 //!
 //! The window can close to the tray (menu bar) and keep checking for updates, or quit entirely.
 
@@ -53,7 +53,7 @@ fn main() -> ExitCode {
         return match result {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
-                eprintln!("ArtCraft Launcher: {message}");
+                eprintln!("Klima Hub: {message}");
                 ExitCode::FAILURE
             }
         };
@@ -122,7 +122,7 @@ fn main() -> ExitCode {
             use std::io::Write;
             let _ = writeln!(
                 std::io::stderr(),
-                "ArtCraft Launcher: another launcher already holds this account's instance port and was asked to show its window; exiting."
+                "Klima Hub: another launcher already holds this account's instance port and was asked to show its window; exiting."
             );
             return ExitCode::SUCCESS;
         }
@@ -135,7 +135,7 @@ fn main() -> ExitCode {
     if let Some(logs) = logs {
         match artcraft_launcher_native::paths::Paths::new() {
             Ok(paths) => match logs.attach_dir(&paths.logs()) {
-                Ok(path) => log::info!("ArtCraft Launcher {}, log file {}", env!("CARGO_PKG_VERSION"), path.display()),
+                Ok(path) => log::info!("Klima Hub {}, log file {}", env!("CARGO_PKG_VERSION"), path.display()),
                 Err(e) => {
                     logs.no_file();
                     log::warn!("no log file: {e}");
@@ -193,7 +193,7 @@ fn main() -> ExitCode {
             let result = {
                 let (waker, launcher) = (waker.clone(), &mut launcher);
                 eframe::run_native(
-                    "ArtCraft Launcher",
+                    "Klima Hub",
                     native_options(hidden, attempt),
                     Box::new(move |cc| {
                         launcher.open(cc, &waker)?;
@@ -255,7 +255,7 @@ fn native_options(hidden: bool, backends: Option<eframe::wgpu::Backends>) -> efr
     let icon =
         eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.artcraft-launcher.png")).ok();
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("ArtCraft Launcher")
+        .with_title("Klima Hub")
         .with_app_id(APP_ID)
         .with_inner_size(DEFAULT_WINDOW_SIZE)
         .with_min_inner_size(MIN_WINDOW_SIZE)
@@ -474,7 +474,7 @@ fn report_startup_failure(backend: Option<eframe::wgpu::Backends>, error: &efram
     let message = startup_failure_message(lang, &backend_label(backend), &error.to_string());
     log::error!("{message}");
     rfd::MessageDialog::new()
-        .set_title("ArtCraft Launcher")
+        .set_title("Klima Hub")
         .set_description(message)
         .set_level(rfd::MessageLevel::Error)
         .set_buttons(rfd::MessageButtons::Ok)
@@ -484,7 +484,7 @@ fn report_startup_failure(backend: Option<eframe::wgpu::Backends>, error: &efram
 /// The startup-failure dialog's text in `lang`: the English message is the lookup key, and the
 /// `@msg` row carries the placeholders over into the translation, as every status message does.
 fn startup_failure_message(lang: i18n::Lang, backend: &str, error: &str) -> String {
-    let english = format!("ArtCraft Launcher couldn't start its window on {backend}: {error}");
+    let english = format!("Klima Hub couldn't start its window on {backend}: {error}");
     i18n::message(lang, &english)
 }
 
@@ -835,7 +835,7 @@ impl Host for DesktopHost {
             #[cfg(target_os = "macos")]
             claim_notification_identity();
             let mut n = notify_rust::Notification::new();
-            n.summary(&title).body(&body).appname("ArtCraft Launcher");
+            n.summary(&title).body(&body).appname("Klima Hub");
             #[cfg(windows)]
             n.app_id(APP_ID);
             #[cfg(all(unix, not(target_os = "macos")))]
@@ -1717,16 +1717,16 @@ mod tests {
         // English is the lookup key, so the dialog reads the same before a catalog has the row.
         assert_eq!(
             startup_failure_message(i18n::Lang::EN, "Direct3D 12", error),
-            "ArtCraft Launcher couldn't start its window on Direct3D 12: The parameter is incorrect. (0x80070057)"
+            "Klima Hub couldn't start its window on Direct3D 12: The parameter is incorrect. (0x80070057)"
         );
         // A catalog translates the sentence and carries the two placeholders' text over.
         assert_eq!(
             startup_failure_message(i18n::Lang::DE, "Direct3D 12", error),
-            "ArtCraft Launcher konnte sein Fenster auf Direct3D 12 nicht starten: The parameter is incorrect. (0x80070057)"
+            "Klima Hub konnte sein Fenster auf Direct3D 12 nicht starten: The parameter is incorrect. (0x80070057)"
         );
         assert_eq!(
             startup_failure_message(i18n::Lang::JA, "OpenGL", error),
-            "ArtCraft Launcher のウィンドウを OpenGL で起動できませんでした: The parameter is incorrect. (0x80070057)"
+            "Klima Hub のウィンドウを OpenGL で起動できませんでした: The parameter is incorrect. (0x80070057)"
         );
     }
 
