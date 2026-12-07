@@ -323,9 +323,15 @@ fn flatpak_consent_args(config: &Path, dir: &Path, inherited_flags: Option<&str>
 }
 
 /// The `-cli` binary beside a detected main executable, under any name the app has shipped as
-/// (current first), with or without `.exe`.
+/// (current first), with or without `.exe`. A macOS app is detected as its `.app` bundle, so its
+/// CLI is looked for beside the main executable inside it (`Contents/MacOS`).
 fn cli_path_for(location: &str, app: &CraftApp) -> Option<PathBuf> {
-    let dir = Path::new(location).parent()?;
+    let location = Path::new(location);
+    let dir = if location.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("app")) {
+        location.join("Contents").join("MacOS")
+    } else {
+        location.parent()?.to_path_buf()
+    };
     for stem in app.stems() {
         for ext in ["", ".exe"] {
             let candidate = dir.join(format!("{stem}-cli{ext}"));
@@ -460,6 +466,14 @@ pub fn flag_on() -> bool {
     flag_on_in(&craft_flags::load())
 }
 
+/// Write `AI-MCP = true` into the suite's flags file. The apps read `AI-MCP` with its library
+/// default (off), while the launcher treats an unset flag as on: turning the switch on is the
+/// person's consent for every Craft app, so the flag is recorded for the apps to see too. Only
+/// reached while the flag is on for the launcher, so an explicit `AI-MCP = false` is never undone.
+fn record_mcp_consent(flags: &Path) -> Result<(), String> {
+    craft_flags::set(flags, craft_flags::AI_MCP.id, true).map_err(|e| format!("couldn't turn on AI-MCP in {}: {e}", flags.display()))
+}
+
 const NO_FLAG: &str = "the AI-MCP feature flag is off (ArtCraft/flags.toml or CRAFT_FLAGS)";
 
 const NO_GATEWAY: &str = "the Craft gateway (craft-ai-mcp) is not installed beside the launcher";
@@ -475,6 +489,9 @@ pub fn set_enabled(on: bool, services: &[AppEntry]) -> Result<(), String> {
         }
         let src = locate_gateway().ok_or(NO_GATEWAY)?;
         install_gateway(&src, &dir)?;
+        if let Some(flags) = craft_flags::default_path() {
+            record_mcp_consent(&flags)?;
+        }
         return write_apps(&dir, services);
     }
     let mut first_error = remove_apps(&dir).err();

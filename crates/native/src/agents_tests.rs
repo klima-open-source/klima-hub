@@ -33,6 +33,35 @@ fn the_app_list_has_every_app_with_a_cli_started_as_plain_mcp() {
     assert_eq!(v["version"], 1);
 }
 
+#[test]
+fn turning_agents_on_records_the_flag_the_apps_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let flags = dir.path().join("flags.toml");
+    std::fs::write(&flags, "# kept\nOTHER-FLAG = false\n").unwrap();
+    record_mcp_consent(&flags).unwrap();
+    let text = std::fs::read_to_string(&flags).unwrap();
+    let line = |key: &str| text.lines().find(|l| l.split('=').next().is_some_and(|k| k.trim() == key)).map(|l| l.replace(' ', ""));
+    assert_eq!(line(craft_flags::AI_MCP.id), Some(format!("{}=true", craft_flags::AI_MCP.id)), "{text}");
+    assert_eq!(line("OTHER-FLAG").as_deref(), Some("OTHER-FLAG=false"), "other flags are kept: {text}");
+    assert!(text.contains("# kept"), "comments are kept: {text}");
+}
+
+#[test]
+fn a_mac_app_bundle_offers_the_cli_inside_it() {
+    // macOS detection reports the `.app` bundle itself, not its main executable.
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = dir.path().join("Kligma.app");
+    let macos = bundle.join("Contents").join("MacOS");
+    std::fs::create_dir_all(&macos).unwrap();
+    std::fs::write(macos.join("figcraft-cli"), []).unwrap();
+    let entry = native_entry(app("figcraft"), bundle.to_str().unwrap()).expect("the CLI inside the bundle is found");
+    assert!(entry.command.starts_with(&bundle), "{:?}", entry.command);
+    // A bundle without a CLI inside is still left out.
+    let bare = dir.path().join("Other.app");
+    std::fs::create_dir_all(bare.join("Contents").join("MacOS")).unwrap();
+    assert!(native_entry(app("figcraft"), bare.to_str().unwrap()).is_none());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn flatpak_apps_use_the_bundled_cli_in_the_detected_installation() {
