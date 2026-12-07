@@ -897,6 +897,10 @@ mod desktop_shortcut_tests {
 }
 
 /// Whether a process started from inside `path` (an exe, an AppImage, or a `.app`) is running.
+///
+/// An app's MCP server (`<app>-cli mcp`, which agents such as Claude keep running in the
+/// background) does not count: the app itself is closed, and replacing its files leaves the
+/// server on the old version until the agent starts it again.
 pub fn is_running(path: &Path) -> bool {
     if cfg!(windows) {
         let Some(name) = path.file_name().and_then(OsStr::to_str) else { return false };
@@ -907,14 +911,24 @@ pub fn is_running(path: &Path) -> bool {
         run_command(cmd, "tasklist", Duration::from_secs(5)).ok().is_some_and(|out| out.to_ascii_lowercase().contains(&name.to_ascii_lowercase()))
     } else {
         let Some(p) = path.to_str() else { return false };
-        let pattern = pgrep_pattern(p);
-        // pgrep exits 0 when something matches; it never matches itself.
-        if in_sandbox() {
-            capture("flatpak-spawn", &["--host", "pgrep", "-f", "--", &pattern], Duration::from_secs(5)).is_some()
-        } else {
-            capture("pgrep", &["-f", "--", &pattern], Duration::from_secs(5)).is_some()
-        }
+        let app = pgrep_pattern(p);
+        // An MCP server is `<path>/…/<name>-cli mcp`, alone or behind the agent's own wrapper.
+        let server = format!("{app}[^ ]*-cli mcp( |$)");
+        let Some(from_app) = pids_matching(&app) else { return false };
+        let servers = pids_matching(&server).unwrap_or_default();
+        from_app.iter().any(|pid| !servers.contains(pid))
     }
+}
+
+/// The processes whose command line matches the extended regular expression `pattern`, or `None`
+/// when there are none. pgrep exits 0 when something matches and never matches itself.
+fn pids_matching(pattern: &str) -> Option<Vec<u32>> {
+    let listing = if in_sandbox() {
+        capture("flatpak-spawn", &["--host", "pgrep", "-f", "--", pattern], Duration::from_secs(5))
+    } else {
+        capture("pgrep", &["-f", "--", pattern], Duration::from_secs(5))
+    }?;
+    Some(listing.lines().filter_map(|line| line.trim().parse().ok()).collect())
 }
 
 fn windows_system_program(relative: &str) -> Result<PathBuf, String> {
@@ -1003,6 +1017,15 @@ mod tests {
             let _ = self.0.kill();
             let _ = self.0.wait();
         }
+    }
+
+    #[test]
+    fn an_apps_mcp_server_does_not_keep_the_app_open() {
+        let app = format!("/tmp/artcraft-launcher-mcp-{}/Kligma (work).app", std::process::id());
+        let _server = RunningProbe::start(&format!("{app}/Contents/MacOS/figcraft-cli mcp"));
+        assert!(!is_running(Path::new(&app)), "only the MCP server runs");
+        let _app = RunningProbe::start(&format!("{app}/Contents/MacOS/figcraft"));
+        assert!(is_running(Path::new(&app)), "the app itself runs");
     }
 
     #[test]
