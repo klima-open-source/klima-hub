@@ -137,7 +137,7 @@ Copy-Item (Join-Path $Bin $GatewayExe) $Stage
 #     "Launcher" label and the Craft apps' icons in a hairline grid.
 #   - banner, 493x58: across the top of the inner pages. The page title is drawn over its left
 #     side, so that stays white; the right end is a dark cell with the mark.
-# The ArtCraft mark and wordmark are drawn as supplied (docs/brand/LICENSE-brand.txt).
+# The Klima mark and wordmark are drawn as supplied (docs/brand/klima, rendered from its SVG).
 function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
   Add-Type -AssemblyName System.Drawing
   $ink = [System.Drawing.ColorTranslator]::FromHtml('#121316')
@@ -147,7 +147,7 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
   # Official apps in the signed catalog's order. Limit the art to its five-row grid.
   $apps = @(Get-Content -LiteralPath (Join-Path $CatalogOutputDir 'installer-apps.txt') | Select-Object -First 20)
   $mark = [System.Drawing.Image]::FromFile((Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\ai.storyteller.artcraft-launcher.png'))
-  $wordmark = [System.Drawing.Image]::FromFile((Join-Path $Root 'docs\brand\artcraft-logo-white.png'))
+  $wordmark = [System.Drawing.Image]::FromFile((Join-Path $Root 'docs\brand\klima\klima-wordmark-white.png'))
   # Reuse the exact build's signature- and digest-verified icons, including offline overrides.
   # No independent catalog parser or network fetch is needed at packaging time.
   $icons = $apps | ForEach-Object {
