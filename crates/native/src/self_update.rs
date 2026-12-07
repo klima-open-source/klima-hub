@@ -15,19 +15,27 @@ use crate::paths::Paths;
 
 pub use craft_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
 
+use artcraft_launcher_core::catalog::LAUNCHER;
+
+/// Klima Hub as craft-update knows it: its own name, developer and repository, so a release is
+/// read and downloaded from `klima-open-source/klima-hub`, never ArtCraft Launcher's. The id, and
+/// with it the asset names and the bundle id, stays ArtCraft's: the packaging keeps them.
+pub const UPDATE_APP: craft_update::app::App =
+    craft_update::app::App { developer: "Klima", ..craft_update::app::App::new(LAUNCHER.id, LAUNCHER.name, LAUNCHER.tagline, LAUNCHER.repo) };
+
 /// The version this launcher counts as (see [`PRETEND_VAR`]).
 pub fn current_version() -> Option<Version> {
-    craft_update::self_update::current_version(&craft_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
+    craft_update::self_update::current_version(&UPDATE_APP, env!("CARGO_PKG_VERSION"))
 }
 
 /// How this copy is installed, if it's one the launcher knows how to replace.
 pub fn current() -> Option<Install> {
-    craft_update::self_update::current(&craft_update::suite::LAUNCHER)
+    craft_update::self_update::current(&UPDATE_APP)
 }
 
 /// Whether this copy can update itself: [`current`] finds it and, on Windows, it is signed.
 pub fn is_self_updating() -> bool {
-    craft_update::self_update::is_self_updating(&craft_update::suite::LAUNCHER)
+    craft_update::self_update::is_self_updating(&UPDATE_APP)
 }
 
 fn to_update_paths(paths: &Paths) -> craft_update::Paths {
@@ -115,7 +123,7 @@ pub fn update(
         });
     };
     craft_update::self_update::update(
-        &craft_update::suite::LAUNCHER,
+        &UPDATE_APP,
         install,
         &update_release,
         update_platform,
@@ -161,13 +169,13 @@ fn update_kind(install: &Install) -> craft_update::PackageKind {
 /// Whether `release` has the file that updating `install` on `platform` downloads ([`kind`]),
 /// picked as [`update`] picks it. The pick reads only the file names, so the repo is left empty.
 pub fn installs_from(install: &Install, release: &Release, platform: Platform) -> bool {
-    let app = &craft_update::suite::LAUNCHER;
+    let app = &UPDATE_APP;
     craft_update::pick_asset(&to_update_release(release, ""), &[app.id], to_update_platform(platform), &[update_kind(install)]).is_some()
 }
 
 /// Finishes an update when this program was started as the update helper.
 pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
-    craft_update::self_update::finish(&craft_update::suite::LAUNCHER, args)
+    craft_update::self_update::finish(&UPDATE_APP, args)
 }
 
 #[cfg(test)]
@@ -179,7 +187,7 @@ mod tests {
     /// repository, and is refused as the launcher's own.
     #[test]
     fn the_update_checks_links_against_the_repo_the_release_came_from() {
-        let app = &craft_update::suite::LAUNCHER;
+        let app = &UPDATE_APP;
         let sums = |name: &str| [("a".repeat(64), name.to_string())];
         let renamed = artcraft_launcher_core::release::release_from_sums(
             "storytold/artcraft-launcher-next",
@@ -196,6 +204,19 @@ mod tests {
         assert!(craft_update::install::check_download_link(app, &launcher, &launcher.assets[0]).is_ok());
     }
 
+    /// Klima Hub updates itself from Klima's repository only: a release published there is its
+    /// own, and one from ArtCraft Launcher's repository is not downloaded as its update.
+    #[test]
+    fn the_hub_updates_from_klimas_repository_not_artcrafts() {
+        let sums = [("a".repeat(64), "artcraft-launcher-0.21.0-macos-universal.dmg".to_string())];
+        let ours = artcraft_launcher_core::release::release_from_sums("klima-open-source/klima-hub", "v0.21.0", &sums);
+        let ours = to_update_release(&ours, "");
+        assert!(craft_update::install::check_download_link(&UPDATE_APP, &ours, &ours.assets[0]).is_ok());
+        let artcraft = artcraft_launcher_core::release::release_from_sums(craft_update::suite::LAUNCHER.repo, "v0.21.0", &sums);
+        let artcraft = to_update_release(&artcraft, "");
+        assert!(craft_update::install::check_download_link(&UPDATE_APP, &artcraft, &artcraft.assets[0]).is_err());
+    }
+
     /// The update downloads the file for this platform in the format the copy was installed from,
     /// so a release without that file offers the download instead: an AppImage-only release for
     /// an MSI copy, an MSI for another architecture, or an MSI for a portable copy.
@@ -203,7 +224,7 @@ mod tests {
     fn a_release_without_the_installed_format_for_this_platform_does_not_install() {
         use artcraft_launcher_core::platform::{Arch, Os};
         use std::path::PathBuf;
-        let app = &craft_update::suite::LAUNCHER;
+        let app = &UPDATE_APP;
         let release = |names: &[&str]| {
             let sums: Vec<(String, String)> = names.iter().map(|n| ("a".repeat(64), (*n).to_string())).collect();
             artcraft_launcher_core::release::release_from_sums(app.repo, "v0.9.0", &sums)
