@@ -9,6 +9,8 @@ repo = "klima-open-source/figcraft"
 kind = "community"
 publisher = "Klima"
 mac_bundle_name = "Kligma"
+# Unergy's Apple Developer team: Klima Hub installs only DMGs signed with its Developer ID and notarized.
+mac_team = "4ARKD8UHK5"
 site = "https://github.com/klima-open-source/figcraft"
 desktop_categories = ["Graphics", "2DGraphics", "VectorGraphics"]
 startup_wm_class = "figcraft"
