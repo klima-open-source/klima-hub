@@ -20,8 +20,8 @@ HERE="$ROOT/packaging/macos"
 PKG=artcraft-launcher          # cargo package and binary
 GATEWAY_PKG=artcraft-launcher-mcp # cargo package of the craft-ai-mcp gateway the launcher ships
 GATEWAY_BIN=craft-ai-mcp         # its binary, placed beside the launcher in Contents/MacOS
-APP_NAME="Klima Hub"
-ASSET=klima-hub                # release file stem: klima-hub-<version>-macos-<arch>.dmg   # display name: bundle, executable, icon, DMG volume
+APP_NAME="Klima Hub"   # display name: bundle, executable, icon, DMG volume
+ASSET=klima-hub        # release file stem: klima-hub-<version>-macos-<arch>.dmg
 
 ARCH=universal
 SKIP_BUILD=0

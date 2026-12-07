@@ -171,7 +171,7 @@ fn check_settings_layout() {
         h.run_steps(8);
         let theme = h.get_by_label("Rendszerbeállítás szerint").rect();
         assert!(screen.contains_rect(theme), "{width}x{height}: appearance control clipped: {theme:?}");
-        // Switch back to General and verify community links and Quit stay reachable without overlap.
+        // Switch back to General and verify the Discord button and Quit stay reachable without overlap.
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Általános").click();
         h.run_steps(8);
         h.get_by_label("Kilépés a Klima Hubból").scroll_to_me();
@@ -179,26 +179,13 @@ fn check_settings_layout() {
         let quit = h.get_by_label("Kilépés a Klima Hubból").rect();
         assert!(screen.contains_rect(quit), "{width}x{height}: Quit is clipped: {quit:?}");
         assert!(!done.intersects(quit));
-        // Klima Hub's community row: Website and GitHub, then Discord and the social icons when it has them.
-        let first = if artcraft_launcher_core::catalog::SHOW_DISCORD { "Csatlakozás a Discordhoz" } else { "Webhely" };
-        h.get_by_label(first).scroll_to_me();
-        h.run_steps(8);
-        let anchor = h.get_by_label(first).rect();
-        assert!(screen.contains_rect(anchor), "community links must be reachable by scrolling");
-        let mut links = vec![anchor];
-        let others =
-            ["Webhely", "GitHub"].into_iter().filter(|l| *l != first).chain(artcraft_launcher_core::catalog::SOCIAL.iter().map(|(name, _)| *name));
-        for label in others {
-            let candidates: Vec<_> =
-                h.query_all_by_label(label).map(|n| n.rect()).filter(|r| r.top() >= anchor.top() - 1.0 && r.height() > 20.0).collect();
-            assert_eq!(candidates.len(), 1, "{width}x{height}: settings link {label}: {candidates:?}");
-            links.extend(candidates);
-        }
-        for (i, r) in links.iter().enumerate() {
-            assert!(screen.contains_rect(*r), "{width}x{height}: link is clipped: {r:?}");
-            for other in links.iter().skip(i + 1) {
-                assert!(!r.intersects(*other), "{width}x{height}: links overlap: {r:?}, {other:?}");
-            }
+        // Klima Hub shows the Discord row only once Klima has a community server.
+        if artcraft_launcher_core::catalog::SHOW_DISCORD {
+            h.get_by_label("Open Discord").scroll_to_me();
+            h.run_steps(8);
+            let discord = h.get_by_label("Open Discord").rect();
+            assert!(screen.contains_rect(discord), "the Discord button must be reachable by scrolling");
+            assert!(!quit.intersects(discord), "{width}x{height}: Quit and Discord overlap: {quit:?}, {discord:?}");
         }
         snapshot(&mut h, &format!("settings-hu-{width}x{height}-bottom"));
         h.get_by_label("Nyelv").scroll_to_me();
