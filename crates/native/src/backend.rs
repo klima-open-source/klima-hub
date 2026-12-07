@@ -5308,8 +5308,8 @@ prerelease = true
             }
             (offered, backend.launcher_kind())
         };
-        let portable = release("artcraft-launcher-0.9.0-windows-x64-portable.zip");
-        let msi_only = release("artcraft-launcher-0.9.0-windows-x64.msi");
+        let portable = release("klima-hub-0.9.0-windows-x64-portable.zip");
+        let msi_only = release("klima-hub-0.9.0-windows-x64.msi");
         assert_eq!(offered(true, portable.clone()), (true, Some(PackageKind::PortableZip)));
         assert_eq!(offered(false, portable), (false, Some(PackageKind::PortableZip)), "a copy that can't update itself (unsigned on Windows)");
         assert_eq!(offered(true, msi_only), (false, Some(PackageKind::PortableZip)), "a release without a file for this copy");
@@ -6161,7 +6161,7 @@ prerelease = true
     fn a_launcher_release_without_a_file_for_this_copy_is_offered_as_a_download() {
         use crate::self_update::Install;
         // Klima Hub v0.17.0's macOS file: the disk image only.
-        let name = "artcraft-launcher-0.17.0-macos-universal.dmg";
+        let name = "klima-hub-0.17.0-macos-universal.dmg";
         let release = Release {
             assets: vec![Asset { name: name.into(), size: 1, url: format!("https://example.invalid/{name}"), sha256: None }],
             ..Release::default()

@@ -17,7 +17,7 @@ these files into the image; nothing here is generated at build time, so the DMG 
 The mounted volume is called `ArtCraft Launcher`, not `ArtCraft Launcher <version>`. The layout
 points at the background through an alias that includes the volume name, and Finder resolves it by
 that name: with a versioned name the window keeps its size and icon positions but shows no
-background. The DMG file name (`artcraft-launcher-<version>-macos-<arch>.dmg`) still carries the
+background. The DMG file name (`klima-hub-<version>-macos-<arch>.dmg`) still carries the
 version.
 
 ## Rules

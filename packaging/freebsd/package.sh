@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Build and package Klima Hub for FreeBSD:
 #
-#   $DIST/artcraft-launcher-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
-#       artcraft-launcher-<version>-freebsd-x86_64/{bin, share/applications, share/icons,
+#   $DIST/klima-hub-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
+#       klima-hub-<version>-freebsd-x86_64/{bin, share/applications, share/icons,
 #       share/metainfo, share/doc/artcraft-launcher}
 #
 # Install by copying the tree's contents into /usr/local:
-#   tar -xzf artcraft-launcher-<version>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
+#   tar -xzf klima-hub-<version>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
 #
 # Usage: packaging/freebsd/package.sh [--skip-build] [--dry-run]
 #   --dry-run   stage the tree from a stub binary and list it, without building (works on any OS)
@@ -51,7 +51,7 @@ if [[ "$DRY_RUN" = 0 ]] && [[ "$(uname -s)" != FreeBSD ]]; then
   echo "error: build on FreeBSD (or pass --dry-run to check the tree layout)" >&2
   exit 2
 fi
-BASENAME="$PKG-$VERSION-freebsd-$ARCH"
+BASENAME="klima-hub-$VERSION-freebsd-$ARCH"   # release file stem
 
 echo "==> Klima Hub $VERSION for FreeBSD $ARCH"
 
