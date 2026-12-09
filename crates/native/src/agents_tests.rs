@@ -21,7 +21,7 @@ fn the_app_list_has_every_app_with_a_cli_started_as_plain_mcp() {
     assert_eq!(apps.len(), 2, "apps without a CLI are left out");
     assert_eq!((apps[0].id.as_str(), apps[0].name.as_str()), ("photocraft", "PhotoCraft"));
     assert_eq!(apps[0].command, cli("photocraft-cli.exe"));
-    // Every app's plain `mcp` works in its open window when it may: no per-app arguments.
+    // A CLI that doesn't offer the automation roots starts as plain `mcp`.
     assert!(apps.iter().all(|a| a.args == ["mcp"]), "{apps:?}");
     // Written in the gateway's format, which the gateway reads back the same.
     let list = dir.path().join("list");
@@ -477,4 +477,33 @@ fn ai_agents_are_on_by_default_and_respect_explicit_opt_out() {
 
     let env_re_enables = craft_flags::Flags::from_parts(Some("[flags]\nAI-MCP = false\n"), Some("AI-MCP"));
     assert!(flag_on_in(&env_re_enables), "CRAFT_FLAGS=AI-MCP overrides file opt-out");
+}
+
+/// A CLI whose `mcp --help` offers the automation roots refuses to start without them (Kligma
+/// 0.20): its entry gets the agents folder to read and write, made if it isn't there; one that
+/// doesn't offer them keeps plain `mcp`, which it would otherwise reject.
+#[cfg(unix)]
+#[test]
+fn a_cli_that_takes_the_automation_roots_gets_the_agents_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let cli = |stem: &str, help: &str| {
+        let bundle = dir.path().join(format!("{stem}.app"));
+        let macos = bundle.join("Contents").join("MacOS");
+        std::fs::create_dir_all(&macos).unwrap();
+        let path = macos.join(format!("{stem}-cli"));
+        std::fs::write(&path, format!("#!/bin/sh\nprintf '%s\\n' '{help}'\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        bundle
+    };
+    let agents = dir.path().join("Documents").join("ArtCraft").join("Agents");
+    let roots = cli("figcraft", "Usage: figcraft-cli mcp --automation-read-root <DIR> --automation-write-root <DIR>");
+    let entry = native_entry_in(app("figcraft"), roots.to_str().unwrap(), Some(agents.clone())).unwrap();
+    let folder = agents.to_string_lossy().into_owned();
+    assert_eq!(entry.args, ["mcp", "--automation-read-root", folder.as_str(), "--automation-write-root", folder.as_str()]);
+    assert!(agents.is_dir(), "the folder is made for the CLI");
+
+    let plain = cli("photocraft", "Usage: photocraft-cli mcp [OPTIONS]");
+    let entry = native_entry_in(app("photocraft"), plain.to_str().unwrap(), Some(agents)).unwrap();
+    assert_eq!(entry.args, ["mcp"]);
 }

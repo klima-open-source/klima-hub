@@ -247,8 +247,60 @@ pub fn installed_apps(detect: impl Fn(&CraftApp) -> Option<artcraft_launcher_cor
 }
 
 fn native_entry(app: &CraftApp, location: &str) -> Option<AppEntry> {
+    native_entry_in(app, location, agents_folder())
+}
+
+/// [`native_entry`] with `folder` as the agents folder a CLI that takes the automation roots gets.
+fn native_entry_in(app: &CraftApp, location: &str, folder: Option<PathBuf>) -> Option<AppEntry> {
     let command = cli_path_for(location, app).filter(|path| path.is_absolute())?;
-    Some(AppEntry { id: app.id.into(), name: app.name.into(), command, args: vec!["mcp".into()] })
+    let roots = cli_takes_roots(&command);
+    // The CLI wants the folder to exist; one that can't be made leaves the entry as it was.
+    let folder = folder.filter(|folder| roots && std::fs::create_dir_all(folder).is_ok());
+    Some(AppEntry { id: app.id.into(), name: app.name.into(), command, args: mcp_args(roots, folder.as_deref()) })
+}
+
+/// The folder that holds every app's own agent folder, `Documents/ArtCraft/Agents` (each app's
+/// default is `Documents/ArtCraft/Agents/<its name>`, inside it). `None` when the system names no
+/// Documents folder and no home folder.
+fn agents_folder() -> Option<PathBuf> {
+    let documents =
+        dirs::document_dir().filter(|d| d.is_absolute()).or_else(|| dirs::home_dir().filter(|h| h.is_absolute()).map(|h| h.join("Documents")))?;
+    Some(documents.join("ArtCraft").join("Agents"))
+}
+
+/// Whether a CLI's `mcp --help` offers the automation roots. A CLI that has them refuses to start
+/// its MCP server without both (the shared AGENTS.md, rule 18); one that hasn't rejects them.
+fn takes_roots(help: &str) -> bool {
+    help.contains("--automation-read-root") && help.contains("--automation-write-root")
+}
+
+/// The arguments that start an app's MCP server: `mcp`, then, when its CLI takes them, `folder` as
+/// the one folder it may read and write.
+fn mcp_args(takes_roots: bool, folder: Option<&Path>) -> Vec<String> {
+    let mut args = vec!["mcp".to_owned()];
+    if let (true, Some(folder)) = (takes_roots, folder) {
+        let folder = folder.to_string_lossy().into_owned();
+        args.extend(["--automation-read-root".to_owned(), folder.clone(), "--automation-write-root".to_owned(), folder]);
+    }
+    args
+}
+
+/// [`takes_roots`] for the CLI at `cli`, asked once per build of it (its path, size and change time).
+fn cli_takes_roots(cli: &Path) -> bool {
+    type Key = (PathBuf, u64, Option<std::time::SystemTime>);
+    static ASKED: Mutex<Vec<(Key, bool)>> = Mutex::new(Vec::new());
+    let Ok(meta) = std::fs::metadata(cli) else { return false };
+    let key: Key = (cli.to_path_buf(), meta.len(), meta.modified().ok());
+    if let Some((_, known)) = ASKED.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(k, _)| *k == key) {
+        return *known;
+    }
+    let mut help = crate::process::command(cli);
+    help.args(["mcp", "--help"]);
+    let known = crate::process::run_command(help, "mcp --help", std::time::Duration::from_secs(5)).is_ok_and(|out| takes_roots(&out));
+    let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+    asked.retain(|(k, _)| k.0 != key.0);
+    asked.push((key, known));
+    known
 }
 
 #[cfg(target_os = "linux")]
