@@ -1,6 +1,6 @@
 [package]
 name = "artcraft-launcher-native"
-description = "ArtCraft Launcher desktop backend: release lookups, detecting installed Craft Apps, installing and updating them"
+description = "Klima Hub desktop backend: release lookups, detecting installed Craft Apps, installing and updating them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -25,6 +25,7 @@ artcraft-launcher-core = { workspace = true }
 craft-flags = { workspace = true }
 craft-nightly = { workspace = true }
 craft-ai-agents = { workspace = true }
+craft-ai-core = { workspace = true }
 craft-update = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -89,17 +89,7 @@ pub(crate) fn same_windows_path(left: &Path, right: &Path) -> bool {
     normalized(left) == normalized(right)
 }
 
-fn linked(meta: &std::fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        meta.file_attributes() & 0x400 != 0
-    }
-    #[cfg(not(windows))]
-    {
-        meta.file_type().is_symlink()
-    }
-}
+pub(crate) use crate::paths::linked;
 
 struct Staging(PathBuf);
 impl Staging {
@@ -165,7 +155,7 @@ fn extract(file: &Path, destination: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf
     Ok((files, entries))
 }
 
-fn recorded_files<'a>(app: &CraftApp, record: &'a Record) -> Result<(&'a Path, Vec<PathBuf>), String> {
+pub(crate) fn recorded_files<'a>(app: &CraftApp, record: &'a Record) -> Result<(&'a Path, Vec<PathBuf>), String> {
     let root = record.path.parent().ok_or("The portable installation has no parent folder.")?;
     if record.kind != PackageKind::PortableZip || root.file_name().is_none_or(|n| n != app.id) {
         return Err("The launcher has no valid ownership record for this portable folder.".into());
@@ -585,7 +575,7 @@ pub(crate) mod tests {
         std::fs::create_dir_all(staging.join("backup")).unwrap();
         std::fs::write(staging.join("backup").join("artcraft-launcher.exe"), "0.1.0").unwrap();
         let zip = archive(dir.path(), "update.zip", &[("artcraft-launcher.exe", b"0.2.0")]);
-        let folder = dir.path().join("ArtCraft Launcher");
+        let folder = dir.path().join("Klima Hub");
         std::fs::create_dir_all(&folder).unwrap();
         let error = unpack_over(&zip, &staging, &folder, std::ffi::OsStr::new("artcraft-launcher.exe"), &|_| Ok(())).unwrap_err();
         assert!(error.contains("previous files"), "{error}");
@@ -598,7 +588,7 @@ pub(crate) mod tests {
     fn a_self_update_that_fails_validation_puts_the_previous_files_back() {
         let dir = tempfile::tempdir().unwrap();
         let staging = dir.path().join("launcher-update");
-        let folder = dir.path().join("ArtCraft Launcher");
+        let folder = dir.path().join("Klima Hub");
         std::fs::create_dir_all(&folder).unwrap();
         let exe = folder.join("artcraft-launcher.exe");
         std::fs::write(&exe, "old launcher").unwrap();

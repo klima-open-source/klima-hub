@@ -76,8 +76,13 @@ impl LauncherUi {
     /// The asset of `release` that installing or updating `entry` here would download. `None`
     /// when none would be, or the UI can't tell which (see [`install_kinds`]).
     pub(crate) fn install_asset<'r>(&self, entry: &AppEntry, release: &'r Release) -> Option<&'r Asset> {
+        self.install_asset_preferring(entry, release, &self.settings.preferred_kinds)
+    }
+
+    /// [`Self::install_asset`] for another list of preferred formats (Nightly keeps its own).
+    pub(crate) fn install_asset_preferring<'r>(&self, entry: &AppEntry, release: &'r Release, preferred: &[PackageKind]) -> Option<&'r Asset> {
         let platform = self.platform?;
-        let kinds = install_kinds(entry.app, platform.os, entry.installed.as_ref(), &self.settings.preferred_kinds);
+        let kinds = install_kinds(entry.app, platform.os, entry.installed.as_ref(), preferred);
         let stems: Vec<&str> = entry.app.stems().collect();
         pick_asset(release, &stems, platform, &kinds).map(|(asset, _)| asset)
     }
@@ -142,7 +147,8 @@ mod tests {
     #[test]
     fn an_update_keeps_the_installed_copys_format_as_the_backend_does() {
         use PackageKind::{Dmg, Msi, PortableZip};
-        let app = &artcraft_launcher_core::SUITE[0];
+        // An official app: Klima Hub lists Klima's own (unsigned for macOS so far) first.
+        let app = artcraft_launcher_core::SUITE.iter().find(|a| a.kind == artcraft_launcher_core::catalog::AppKind::Official).unwrap();
         let kinds = |os, source: Option<InstallSource>, preferred: &[PackageKind]| install_kinds(app, os, source.map(installed).as_ref(), preferred);
         // The launcher's own copy on Windows is its portable ZIP, even with MSI preferred.
         assert_eq!(kinds(Os::Windows, Some(InstallSource::Launcher), &[Msi]), [PortableZip]);

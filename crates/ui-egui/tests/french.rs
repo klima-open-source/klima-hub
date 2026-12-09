@@ -96,7 +96,10 @@ fn harness(view: ViewMode) -> Harness<'static, Option<LauncherUi>> {
                 if state.is_none()
                     && let Some(b) = backend.take()
                 {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), settings.clone()));
+                    *state = Some(
+                        LauncherUi::new(ui.ctx(), Box::new(b), settings.clone())
+                            .with_origin_for_test(artcraft_launcher_core::catalog::Source::ArtCraft),
+                    );
                 }
                 if let Some(l) = state.as_mut() {
                     l.logic(&ui.ctx().clone(), &mut NoHost);
@@ -121,16 +124,22 @@ fn french_ui_translates_labels_dates_and_messages() {
     snapshot(&mut h, "grid-fr-dark");
     // Product names stay in English.
     assert!(h.query_by_label("Launcher").is_none());
-    h.get_by_label("Craft App Suite");
+    assert!(h.query_all_by_label("ArtCraft").count() >= 1);
     h.get_by_label("Retouche d'images");
     h.get_by_label("Mettre à jour vers 0.5.0");
     h.get_by_label_contains("Vérification de la somme de contrôle…");
-    h.get_by_label_contains("Vérifié il y a 3 min · via ArtCraft API");
     h.get_by_label("LightCraft mis à jour vers 0.5.0");
 
     let mut table = harness(ViewMode::Table);
     table.run_steps(8);
     snapshot(&mut table, "table-fr-dark");
     table.get_by_label("Version");
+    table.get_by_label("Détails de PhotoCraft").click();
+    table.run_steps(8);
     assert!(table.query_all_by_label_contains("août 2026").count() >= 1);
+
+    // The wide toolbar's update button is named by the caption it shows, then the count.
+    h.set_size(egui::vec2(1440.0, 900.0));
+    h.run_steps(4);
+    h.get_by_label("Tout mettre à jour (1)");
 }

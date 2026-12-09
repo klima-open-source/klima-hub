@@ -15,8 +15,11 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{ARTCRAFT_TEAM_ID, AppKind, CraftApp, SUITE};
 use crate::details::{AppDetails, Feature, Shot};
 
-pub const CATALOG_URL: &str = "https://getartcraft.com/launcher-catalog.toml";
-pub const SIGNATURE_URL: &str = "https://getartcraft.com/launcher-catalog.toml.sig";
+/// Klima Hub: the signed catalog, its signature and the app icons live in this repo's `catalog/`
+/// folder, served from GitHub. Signed with Klima's own Ed25519 key (see `catalog/README.md`).
+pub const CATALOG_BASE: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog";
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-catalog.toml";
+pub const SIGNATURE_URL: &str = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-catalog.toml.sig";
 pub const PUBLIC_KEY_PEM: &str = include_str!("../assets/launcher-catalog-public-key.pem");
 /// Signed catalog bytes fetched and verified at build time from [`CATALOG_URL`].
 pub const BUILD_CATALOG_TOML: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalog.toml"));
@@ -34,6 +37,7 @@ struct Snapshot {
     details: Vec<AppDetails>,
     metadata: HashMap<String, Metadata>,
     icons: HashMap<String, Vec<u8>>,
+    nightly_icons: HashMap<String, Vec<u8>>,
 }
 
 /// Only desktop metadata consumed by existing integration. Package identities stay pinned.
@@ -41,6 +45,7 @@ pub struct Metadata {
     pub desktop_categories: String,
     pub startup_wm_class: String,
     pub icon_sha256: String,
+    pub nightly_icon_sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +77,8 @@ struct Record {
     mac_bundle_name: Option<String>,
     icon_url: String,
     icon_sha256: String,
+    nightly_icon_url: Option<String>,
+    nightly_icon_sha256: Option<String>,
     desktop_categories: Vec<String>,
     startup_wm_class: String,
     details: Option<Page>,
@@ -152,19 +159,39 @@ impl VerifiedCatalog {
         self.records.iter().map(|r| (r.id.as_str(), r.icon_url.as_str(), r.icon_sha256.as_str()))
     }
 
-    /// Publishes once per process; omitted bundled apps stay manageable after a remote removal.
-    pub fn activate(self, icons: HashMap<String, Vec<u8>>) {
-        ACTIVE.get_or_init(|| self.into_snapshot(icons));
+    /// Validated optional Developer Build (nightly) icon URLs and digests.
+    pub fn nightly_icons(&self) -> impl Iterator<Item = (&str, &str, &str)> {
+        self.records.iter().filter_map(|r| {
+            let url = r.nightly_icon_url.as_deref()?;
+            let digest = r.nightly_icon_sha256.as_deref()?;
+            Some((r.id.as_str(), url, digest))
+        })
     }
 
-    fn into_snapshot(self, icons: HashMap<String, Vec<u8>>) -> Snapshot {
+    /// Publishes once per process; omitted bundled apps stay manageable after a remote removal.
+    pub fn activate(self, icons: HashMap<String, Vec<u8>>) {
+        self.activate_with_nightly_icons(icons, HashMap::new());
+    }
+
+    /// Publishes once per process with optional hosted Developer Build icons.
+    pub fn activate_with_nightly_icons(self, icons: HashMap<String, Vec<u8>>, nightly_icons: HashMap<String, Vec<u8>>) {
+        ACTIVE.get_or_init(|| self.into_snapshot(icons, nightly_icons));
+    }
+
+    fn into_snapshot(self, icons: HashMap<String, Vec<u8>>, nightly_icons: HashMap<String, Vec<u8>>) -> Snapshot {
         let mut apps = Vec::new();
         let mut details = Vec::new();
         let mut metadata = HashMap::new();
         let mut kept_icons = HashMap::new();
+        let mut kept_nightly_icons = HashMap::new();
         for record in self.records {
             if let Some(icon) = icons.get(&record.id).filter(|b| valid_icon(b, &record.icon_sha256)) {
                 kept_icons.insert(record.id.clone(), icon.clone());
+            }
+            if let Some(digest) = record.nightly_icon_sha256.as_deref()
+                && let Some(icon) = nightly_icons.get(&record.id).filter(|b| valid_icon(b, digest))
+            {
+                kept_nightly_icons.insert(record.id.clone(), icon.clone());
             }
             metadata.insert(
                 record.id.clone(),
@@ -172,6 +199,7 @@ impl VerifiedCatalog {
                     desktop_categories: record.desktop_categories.join(";") + ";",
                     startup_wm_class: record.startup_wm_class.clone(),
                     icon_sha256: record.icon_sha256.clone(),
+                    nightly_icon_sha256: record.nightly_icon_sha256.clone(),
                 },
             );
             if let Some(page) = record.details {
@@ -224,7 +252,7 @@ impl VerifiedCatalog {
                 apps.push(*app);
             }
         }
-        Snapshot { apps, details, metadata, icons: kept_icons }
+        Snapshot { apps, details, metadata, icons: kept_icons, nightly_icons: kept_nightly_icons }
     }
 }
 
@@ -240,6 +268,9 @@ pub fn metadata(id: &str) -> Option<&'static Metadata> {
 }
 pub fn icon(id: &str) -> Option<&'static [u8]> {
     ACTIVE.get()?.icons.get(id).map(Vec::as_slice)
+}
+pub fn nightly_icon(id: &str) -> Option<&'static [u8]> {
+    ACTIVE.get()?.nightly_icons.get(id).map(Vec::as_slice)
 }
 
 /// Bound decoded allocation before handing an authenticated PNG to an image loader.
@@ -330,9 +361,17 @@ fn valid_record(r: &Record) -> bool {
     }
     if r.icon_sha256.len() != 64
         || !r.icon_sha256.bytes().all(|c| c.is_ascii_hexdigit())
-        || r.icon_url != format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256)
+        || r.icon_url != format!("{CATALOG_BASE}/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256)
     {
         return false;
+    }
+    match (r.nightly_icon_url.as_deref(), r.nightly_icon_sha256.as_deref()) {
+        (None, None) => {}
+        (Some(url), Some(sha))
+            if sha.len() == 64
+                && sha.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+                && url == format!("{CATALOG_BASE}/launcher-nightly-icons/{}-{sha}.png", r.id) => {}
+        _ => return false,
     }
     r.details.as_ref().is_none_or(|p| {
         p.features.len() <= 16
@@ -371,9 +410,10 @@ mod tests {
         VerifiedCatalog::verify_with_key(bytes, signature.as_bytes(), &key.verifying_key())
     }
 
+    /// The first official (ArtCraft) app: Klima Hub's catalog lists Klima's own apps first.
     fn first_record() -> Record {
         let document: Document = toml::from_str(std::str::from_utf8(BUNDLED).unwrap()).unwrap();
-        document.apps.into_iter().next().unwrap().try_into().unwrap()
+        document.apps.into_iter().filter_map(|v| v.try_into::<Record>().ok()).find(|r| r.kind == "official").unwrap()
     }
 
     #[test]
@@ -452,7 +492,9 @@ mod tests {
         r.repo = "storytold/examplecraft".into();
         r.mac_bundle_name = Some(r.name.clone());
         r.startup_wm_class = "ai.storyteller.examplecraft".into();
-        r.icon_url = format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
+        r.icon_url = format!("{CATALOG_BASE}/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
+        r.nightly_icon_url = None;
+        r.nightly_icon_sha256 = None;
         r.details = None;
         r
     }
@@ -466,10 +508,20 @@ mod tests {
         r = future_app();
         r.id = "-option".into();
         r.repo = "storytold/-option".into();
-        r.icon_url = format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
+        r.icon_url = format!("{CATALOG_BASE}/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
         assert!(!valid_record(&r));
         r = future_app();
         r.icon_url = "https://other.example/icon.png".into();
+        assert!(!valid_record(&r));
+        r = future_app();
+        let sha = "a".repeat(64);
+        r.nightly_icon_url = Some(format!("{CATALOG_BASE}/launcher-nightly-icons/examplecraft-{sha}.png"));
+        assert!(!valid_record(&r));
+        r.nightly_icon_sha256 = Some(sha.to_ascii_uppercase());
+        assert!(!valid_record(&r));
+        r.nightly_icon_sha256 = Some(sha.clone());
+        assert!(valid_record(&r));
+        r.nightly_icon_url = Some(format!("{CATALOG_BASE}/launcher-nightly-icons/other-{sha}.png"));
         assert!(!valid_record(&r));
         r = future_app();
         r.startup_wm_class = "example\nExec=other".into();
@@ -504,14 +556,24 @@ mod tests {
             shots: vec![],
         });
         let icon = crate::catalog::app_icon_png("photocraft").unwrap().to_vec();
+        let nightly_digest = format!("{:x}", Sha256::digest(&icon));
+        let expected_url = format!("{CATALOG_BASE}/launcher-nightly-icons/examplecraft-{nightly_digest}.png");
+        record.nightly_icon_url = Some(expected_url.clone());
+        record.nightly_icon_sha256 = Some(nightly_digest.clone());
+        assert!(valid_record(&record));
+        let verified = VerifiedCatalog { records: vec![record], rejected_entries: 0 };
+        let nightly_entries: Vec<_> = verified.nightly_icons().collect();
+        assert_eq!(nightly_entries, vec![("examplecraft", expected_url.as_str(), nightly_digest.as_str())]);
         let snapshot =
-            VerifiedCatalog { records: vec![record], rejected_entries: 0 }.into_snapshot(HashMap::from([("examplecraft".into(), icon.clone())]));
+            verified.into_snapshot(HashMap::from([("examplecraft".into(), icon.clone())]), HashMap::from([("examplecraft".into(), icon.clone())]));
         assert_eq!(snapshot.apps.len(), SUITE.len() + 1);
         assert_eq!(snapshot.apps[0].id, "examplecraft");
         assert_eq!(snapshot.apps[0].repo, "storytold/examplecraft");
         assert_eq!(snapshot.details[0].headline, "New app");
         assert_eq!(snapshot.metadata["examplecraft"].startup_wm_class, "ai.storyteller.examplecraft");
+        assert_eq!(snapshot.metadata["examplecraft"].nightly_icon_sha256.as_deref(), Some(nightly_digest.as_str()));
         assert_eq!(snapshot.icons["examplecraft"], icon);
+        assert_eq!(snapshot.nightly_icons["examplecraft"], icon);
         assert!(SUITE.iter().all(|app| snapshot.apps.iter().any(|a| a.id == app.id)));
     }
 }

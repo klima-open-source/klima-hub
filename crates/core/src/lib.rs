@@ -1,4 +1,4 @@
-//! ArtCraft Launcher core: everything that is pure data and logic.
+//! Klima Hub core: everything that is pure data and logic.
 //!
 //! No I/O lives here, so the desktop shell, the web build and the tests share it unchanged:
 //! the Craft App Suite catalog, version handling, GitHub release parsing, choosing the right
@@ -6,10 +6,13 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod ai_connections;
 pub mod args;
 pub mod catalog;
 pub mod details;
 pub mod distro;
+pub mod download_counts;
+pub mod extensions;
 pub mod feed;
 pub mod hosted_catalog;
 pub mod mcp_config;

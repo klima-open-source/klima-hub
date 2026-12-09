@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 
 /// The name the gateway's entry has in a client's configuration. Clients show it as the
 /// integration's name, so it is the suite's name.
-pub const SERVER_KEY: &str = "ArtCraft";
+// Klima Hub's own key, so its entry and ArtCraft Launcher's ("ArtCraft") can sit side by side.
+pub const SERVER_KEY: &str = "Klima";
 
 /// A configuration format MCP clients read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +66,7 @@ mod tests {
     #[test]
     fn codex_toml_escapes_the_path() {
         let t = mcp_config(McpConfigFormat::CodexToml, GW);
-        assert!(t.starts_with("[mcp_servers.ArtCraft]\n"), "{t}");
+        assert!(t.starts_with(&format!("[mcp_servers.{SERVER_KEY}]\n")), "{t}");
         assert!(t.contains(r#"command = "C:\\Users\\a b\\AppData\\Local\\ArtCraft\\mcp\\bin\\craft-ai-mcp.exe""#), "{t}");
         assert!(t.contains("args = [\"--stdio\"]"), "{t}");
         let quoted = mcp_config(McpConfigFormat::CodexToml, "/opt/a\"b/craft-ai-mcp");

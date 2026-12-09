@@ -71,7 +71,7 @@ pub(crate) struct Framework {
 
 impl Framework {
     pub(crate) fn new() -> Framework {
-        let app = AppInfo { id: "artcraft-launcher", name: "ArtCraft Launcher", version: env!("CARGO_PKG_VERSION") };
+        let app = AppInfo { id: "artcraft-launcher", name: "Klima Hub", version: env!("CARGO_PKG_VERSION") };
         // Only the languages the panel has words for: a launcher language without a row set shows the panel in English.
         let (i18n, _) = I18n::new(CATALOGS, &["ja"]);
         let i18n = Arc::new(i18n);
@@ -124,9 +124,9 @@ fn pins(t: &Tokens) -> Pins {
     let on_bg = |color| over(t.bg, color);
     [
         (ColorToken::SurfaceBackground, on_bg(t.bg)),
-        (ColorToken::SurfacePanel, on_bg(t.bg)),
-        (ColorToken::SurfaceChrome, on_bg(t.bg)),
-        (ColorToken::SurfaceRaised, on_bg(t.bg)),
+        (ColorToken::SurfacePanel, on_bg(t.surface)),
+        (ColorToken::SurfaceChrome, on_bg(t.top_bar)),
+        (ColorToken::SurfaceRaised, on_bg(t.control)),
         (ColorToken::SurfaceSunken, on_bg(t.sunken)),
         (ColorToken::TextNormal, on_bg(t.ink)),
         (ColorToken::TextMuted, on_bg(t.muted)),
@@ -156,7 +156,7 @@ fn theme() -> ThemeDef {
     let solid = |color| over(dark.bg, color);
     ThemeDef {
         id: ThemeId::parse("artcraft-launcher").unwrap_or_else(|_| ThemeId::suite_default()),
-        name: "ArtCraft Launcher".into(),
+        name: "Klima Hub".into(),
         version: 1,
         seeds: Seeds {
             neutral: solid(dark.bg),

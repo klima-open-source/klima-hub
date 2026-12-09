@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "kligma": {
+      "type": "stdio",
+      "command": "/Applications/Kligma.app/Contents/MacOS/figcraft-cli",
+      "args": ["mcp"]
+    }
+  }
+}
