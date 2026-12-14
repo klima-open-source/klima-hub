@@ -1,0 +1,112 @@
+# Klima Hub for Linux without signing: the shared release workflow signs Linux packages on the
+# release branch, and Klima has no Linux signing key yet. Run by hand: it builds the AppImage, deb,
+# rpm and tar.gz for x86_64 and aarch64 on Ubuntu 22.04 (glibc 2.35, so they run on newer distros)
+# with packaging/linux/package.sh, keeps them as the run's artifacts, and, given a release tag, adds
+# them (and their SHA256SUMS.txt lines) to it.
+name: Klima Hub for Linux (unsigned)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to add the packages to, e.g. v0.20.12 (empty: keep them as the run's artifacts only)"
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: klima-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  package:
+    name: package ${{ matrix.arch }} (unsigned)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-22.04, deb: amd64 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm, deb: arm64 }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out craft-fonts
+        uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: bfcbf714e45a3ea8e98f88ab2b7971372a576414
+      - name: Check out craft-i18n
+        uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - uses: storytold/craft-common-actions/actions/install-linux-deps@main
+        with:
+          deb-arch: ${{ matrix.deb }}
+      - id: rust
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+      - uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: klima-linux-${{ matrix.arch }}
+      - name: Build and package (AppImage, deb, rpm, tar.gz)
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+        run: packaging/linux/package.sh
+      - name: Check the packages
+        run: |
+          set -euo pipefail
+          ls -l dist/release
+          dpkg-deb --info dist/release/*.deb
+          for appimage in dist/release/*.AppImage; do
+            chmod +x "$appimage"
+            APPIMAGE_EXTRACT_AND_RUN=1 "$appimage" --version
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: klima-hub-linux-${{ matrix.arch }}-unsigned
+          path: dist/release/*
+          if-no-files-found: error
+
+  upload:
+    name: add to the release
+    if: inputs.tag != ''
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: klima-hub-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/klima-hub-*-linux-*.{AppImage,AppImage.zsync,deb,rpm,tar.gz})
+          [ ${#files[@]} -gt 0 ] || { echo "package.sh left no Linux packages" >&2; exit 1; }
+          # The release's SHA256SUMS.txt gets these files' lines (replacing older ones for them).
+          sums="$RUNNER_TEMP/SHA256SUMS.txt"
+          gh release download "$TAG" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP" --clobber 2>/dev/null || : >"$sums"
+          printf '%s\n' "${files[@]##*/}" >"$RUNNER_TEMP/names"
+          awk 'NR == FNR { skip[$0] = 1; next } NF && !($2 in skip)' "$RUNNER_TEMP/names" "$sums" >"$sums.new"
+          (cd dist && sha256sum "${files[@]##*/}") >>"$sums.new"
+          mv "$sums.new" "$sums"
+          gh release upload "$TAG" "${files[@]}" "$sums" --clobber
+          ls -l "${files[@]}"
