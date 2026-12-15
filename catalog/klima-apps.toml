@@ -8,6 +8,9 @@ ink_dark = [79, 232, 182]
 repo = "klima-open-source/figcraft"
 kind = "community"
 publisher = "Klima"
+# The other name its release assets carry: from 0.20.8 they are kligma-<version>-… (and the Linux
+# package is `kligma`, its CLI kligma-cli); `figcraft` stays the id, so installs keep their identity.
+former_ids = ["kligma"]
 mac_bundle_name = "Kligma"
 # Unergy's Apple Developer team: Klima Hub installs only DMGs signed with its Developer ID and notarized.
 mac_team = "4ARKD8UHK5"
