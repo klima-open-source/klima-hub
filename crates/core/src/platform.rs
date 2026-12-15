@@ -428,6 +428,13 @@ mod tests {
         // FigCraft also ships its collaboration server; that tarball is not the app.
         assert_eq!(parse_asset_name("figcraft-server-0.5.1-linux-x86_64.tar.gz", &["figcraft"]), None);
         assert!(parse_asset_name("figcraft-0.5.1-linux-x86_64.tar.gz", &["figcraft"]).is_some());
+        // Kligma (id `figcraft`) ships kligma-<version>-… from 0.20.8; its CLI zip is not the app.
+        let kligma = crate::catalog::CraftApp::by_id("figcraft").unwrap();
+        let stems: Vec<&str> = kligma.stems().collect();
+        let n = parse_asset_name("kligma-0.20.8-macos-universal.dmg", &stems).unwrap();
+        assert_eq!((n.stem.as_str(), n.version.as_str(), n.kind), ("kligma", "0.20.8", PackageKind::Dmg));
+        assert!(parse_asset_name("figcraft-0.20.7-macos-universal.dmg", &stems).is_some(), "earlier releases still read");
+        assert_eq!(parse_asset_name("kligma-cli-0.20.8-macos-universal.zip", &stems), None);
     }
 
     /// Studio's underscore-form MSI and DMG names parse cleanly, including `x86_64` and non-ASCII prefixes.
