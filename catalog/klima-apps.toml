@@ -14,8 +14,8 @@ mac_team = "4ARKD8UHK5"
 site = "https://github.com/klima-open-source/figcraft"
 desktop_categories = ["Graphics", "2DGraphics", "VectorGraphics"]
 startup_wm_class = "figcraft"
-icon_url = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-app-icons/figcraft-e957d6d0e92aaee1bf0dc4e459ad34b37fbf18c6abf92fdcf3adbdc9b58d5072.png"
-icon_sha256 = "e957d6d0e92aaee1bf0dc4e459ad34b37fbf18c6abf92fdcf3adbdc9b58d5072"
+icon_url = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-app-icons/figcraft-29db7bf7e6ea9d753d6af4854b4d4d47ce4d9b6ae8c4ee9e84dcef9a99cf9e4d.png"
+icon_sha256 = "29db7bf7e6ea9d753d6af4854b4d4d47ce4d9b6ae8c4ee9e84dcef9a99cf9e4d"
 
 [apps.details]
 headline = "Interface design and prototyping."
