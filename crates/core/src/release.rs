@@ -49,6 +49,16 @@ impl Release {
         }
     }
 
+    /// Adds the files `repo`'s `SHA256SUMS.txt` lists that this release doesn't have yet: a release
+    /// can be published before the packages of every system are uploaded.
+    pub fn add_files_from_sums(&mut self, repo: &str, sums: &[(String, String)]) {
+        for asset in release_from_sums(repo, &self.tag, sums).assets {
+            if !self.assets.iter().any(|a| a.name == asset.name) {
+                self.assets.push(asset);
+            }
+        }
+    }
+
     pub fn sums_asset(&self) -> Option<&Asset> {
         self.assets.iter().find(|a| a.name == "SHA256SUMS.txt")
     }
@@ -842,6 +852,21 @@ mod tests {
         let r = release_from_sums(REPO, "v0.5.0", &sums);
         assert_eq!(r.assets[0].url, "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg");
         assert_eq!(r.version, Some(Version::new(0, 5, 0)));
+    }
+
+    #[test]
+    fn a_release_saved_before_its_windows_installer_was_uploaded_gains_it() {
+        use crate::platform::{Arch, Os, PackageKind, Platform, pick_asset};
+        let windows = Platform { os: Os::Windows, arch: Arch::X64 };
+        let sums = |names: &[&str]| names.iter().map(|n| (HASH.to_string(), n.to_string())).collect::<Vec<_>>();
+        let msi = |r: &Release| pick_asset(r, &["photocraft"], windows, &[PackageKind::Msi]).map(|(a, _)| a.clone());
+        let mut saved = release_from_sums(REPO, "v0.5.0", &sums(&["photocraft-0.5.0-macos-universal.dmg"]));
+        saved.assets[0].size = 7;
+        assert_eq!(msi(&saved), None);
+        let before = saved.assets.clone();
+        saved.add_files_from_sums(REPO, &sums(&["photocraft-0.5.0-macos-universal.dmg", "photocraft-0.5.0-windows-x64.msi"]));
+        assert_eq!(msi(&saved).and_then(|a| a.sha256).as_deref(), Some(HASH));
+        assert_eq!(saved.assets[..before.len()], before, "what was known of the other files stays");
     }
 
     #[test]

@@ -366,16 +366,24 @@ impl GitHubSource {
             // confident "Coming soon" on every card, so let the saved answer stand in instead.
             return Err("the latest-release redirect went somewhere that isn't github.com's".into());
         };
-        if let Some(e) = self.entry(query, false)
-            && let Some(r) = e.release.as_ref().filter(|r| r.tag == tag)
-        {
-            return Ok(Answer { latest: LatestRelease::Found(r.clone()), source: Source::GitHubPages });
-        }
         let sums_url = format!("{}{tag}/SHA256SUMS.txt", release::download_prefix(repo));
         // Not `note_pages_error`: this one redirects to GitHub's asset CDN, so its failure says
         // nothing about whether github.com itself can be reached for the next app.
-        let sums = self.http.get_text(&sums_url)?.map(|t| release::parse_sha256sums(&t)).unwrap_or_default();
-        let r = release::release_from_sums(repo, &tag, &sums);
+        let sums = self.http.get_text(&sums_url).map(|t| t.map(|t| release::parse_sha256sums(&t)).unwrap_or_default());
+        if let Some(e) = self.entry(query, false)
+            && let Some(saved) = e.release.as_ref().filter(|r| r.tag == tag)
+        {
+            // The same release may have gained files since it was saved: Kligma's Windows and Linux
+            // packages are uploaded up to an hour after it is published. The saved answer stands
+            // when the list can't be read.
+            let mut r = saved.clone();
+            r.add_files_from_sums(repo, &sums.unwrap_or_default());
+            if r != *saved {
+                self.store(repo, Entry { release: Some(r.clone()), fetched_at: crate::now(), ..e });
+            }
+            return Ok(Answer { latest: LatestRelease::Found(r), source: Source::GitHubPages });
+        }
+        let r = release::release_from_sums(repo, &tag, &sums?);
         if !release::ordinary_release_allowed(&r) {
             return Err("The latest release is a Nightly of the separate developer channel, not an ordinary release.".into());
         }
