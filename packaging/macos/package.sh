@@ -114,8 +114,12 @@ sign() {
 # Sign with the real identity (`$@` = codesign options, then the file last) and check the
 # signature it left: valid and timestamped.
 signed_with_timestamp() {
+  local info
   codesign --force --sign "$IDENTITY" "$@" && codesign --verify --strict "${@: -1}" &&
-    codesign -dv "${@: -1}" 2>&1 | grep -q '^Timestamp='
+    info="$(codesign -dv "${@: -1}" 2>&1)" &&
+    # Read whole, not piped into `grep -q`: under pipefail, grep leaving early fails the pipe
+    # (SIGPIPE, 141) whenever codesign has more to print.
+    grep -q '^Timestamp=' <<<"$info"
 }
 
 notarize() {
