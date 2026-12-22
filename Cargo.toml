@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.20.13"
@@ -94,3 +95,8 @@ eframe = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059
 egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
 egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
 winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }
+
+# craft-libs' craft-update at the same revision as the rest, with one change: the app names the Apple
+# team that signs it, so Klima Hub takes updates signed by Unergy (vendor/craft-update/README.md).
+[patch."https://github.com/storytold/craft-libs"]
+craft-update = { path = "vendor/craft-update" }

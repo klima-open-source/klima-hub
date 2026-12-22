@@ -1686,7 +1686,6 @@ dependencies = [
 [[package]]
 name = "craft-update"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=ff07ce1b4697b53ce5ec56d71ebdc6fda6dba7cf#ff07ce1b4697b53ce5ec56d71ebdc6fda6dba7cf"
 dependencies = [
  "base64 0.22.1",
  "chrono",
