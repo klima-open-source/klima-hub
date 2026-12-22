@@ -20,6 +20,10 @@ use artcraft_launcher_core::catalog::LAUNCHER;
 /// The stem of Klima Hub's release files: `klima-hub-<version>-<os>-<arch>.<ext>`.
 pub const ASSET_STEM: &str = "klima-hub";
 
+/// Unergy's Apple Developer team, which signs Klima Hub's macOS builds: an update signed by any
+/// other team is refused.
+pub const MAC_TEAM: &str = "4ARKD8UHK5";
+
 /// Klima Hub as craft-update knows it: its own name, developer and repository, so a release is
 /// read and downloaded from `klima-open-source/klima-hub`, never ArtCraft Launcher's, and its
 /// files are picked by [`ASSET_STEM`]. The bundle id stays ArtCraft's, as the packaging keeps it,
@@ -28,6 +32,7 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     developer: "Klima",
     former_ids: &[LAUNCHER.id],
     bundle_id_override: Some("ai.storyteller.artcraft-launcher"),
+    mac_team: MAC_TEAM,
     ..craft_update::app::App::new(ASSET_STEM, LAUNCHER.name, LAUNCHER.tagline, LAUNCHER.repo)
 };
 
@@ -223,6 +228,15 @@ mod tests {
         let artcraft = artcraft_launcher_core::release::release_from_sums(craft_update::suite::LAUNCHER.repo, "v0.21.0", &sums);
         let artcraft = to_update_release(&artcraft, "");
         assert!(craft_update::install::check_download_link(&UPDATE_APP, &artcraft, &artcraft.assets[0]).is_err());
+    }
+
+    /// A Mac update must be signed by the team that signs Klima's apps, not by ArtCraft's: while it
+    /// asked for ArtCraft's, no Klima Hub could update itself on a Mac.
+    #[test]
+    fn a_mac_update_must_carry_klimas_signature() {
+        let kligma = artcraft_launcher_core::CraftApp::by_id("figcraft").unwrap();
+        assert_eq!(Some(UPDATE_APP.mac_team), kligma.mac_team);
+        assert_ne!(UPDATE_APP.mac_team, artcraft_launcher_core::catalog::ARTCRAFT_TEAM_ID);
     }
 
     /// The update downloads the file for this platform in the format the copy was installed from,
