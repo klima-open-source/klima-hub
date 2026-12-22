@@ -8,6 +8,9 @@ ink_dark = [79, 232, 182]
 repo = "klima-open-source/figcraft"
 kind = "community"
 publisher = "Klima"
+# The publisher Kligma's Windows installer registers (its .msi's Manufacturer): without it Klima Hub
+# looks for ArtCraft's and never sees an installed copy.
+msi_publisher = "Klima"
 # The other name its release assets carry: from 0.20.8 they are kligma-<version>-… (and the Linux
 # package is `kligma`, its CLI kligma-cli); `figcraft` stays the id, so installs keep their identity.
 former_ids = ["kligma"]

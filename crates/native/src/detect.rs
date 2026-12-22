@@ -1245,6 +1245,13 @@ mod tests {
     }
 
     #[test]
+    fn kligma_matches_the_publisher_its_installer_registers() {
+        let kligma = CraftApp::by_id("figcraft").unwrap();
+        assert!(is_installer_entry(kligma, "Kligma", "Klima"));
+        assert!(!is_installer_entry(kligma, "FigCraft", LEARNING_MACHINES), "ArtCraft's FigCraft is another app");
+    }
+
+    #[test]
     fn pdfcraft_exe_is_sought_under_every_name_it_has_shipped_as() {
         let pdf = CraftApp::by_id("pdfcraft").unwrap();
         let location = PathBuf::from(r"D:\Apps\PrintCraft");
