@@ -2299,6 +2299,29 @@ mod tests {
         assert_eq!(launcher.pending_toasts.len(), 1, "a message from logic is not tied to the old window");
     }
 
+    /// The details page of an app whose code isn't public offers its website and releases, but no
+    /// "Source code" button leading to a repository without it.
+    #[test]
+    fn the_details_footer_offers_source_code_only_when_it_is_public() {
+        use egui_kittest::kittest::Queryable;
+        let public = *artcraft_launcher_core::CraftApp::by_id("figcraft").unwrap();
+        for app in [public, artcraft_launcher_core::CraftApp { source_private: true, ..public }] {
+            let (launcher, _, _) = launcher();
+            let mut h =
+                Harness::builder().with_context_setup(crate::framework::install_headless).with_size(egui::vec2(1000.0, 200.0)).build_ui_state(
+                    move |ui, launcher: &mut LauncherUi| {
+                        let t = crate::theme::Tokens::get(ui.ctx());
+                        launcher.details_footer(ui, &app, &t);
+                    },
+                    launcher,
+                );
+            h.run_steps(2);
+            h.get_by_label("App website");
+            h.get_by_label("All releases");
+            assert_eq!(h.query_by_label("Source code").is_some(), !app.source_private);
+        }
+    }
+
     /// A UI driven through the real toolbar → Settings → language picker path, with the test-only
     /// font seam, so the selected frame and the single font-gate pass can be inspected exactly.
     fn cjk_picker_harness() -> Harness<'static, Option<LauncherUi>> {

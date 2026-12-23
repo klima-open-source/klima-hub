@@ -41,6 +41,8 @@ Run it again when ArtCraft adds an app, when Klima forks one, or to refresh the 
    named `<id>-<version>-<os>-<arch>.<ext>`, as the Craft apps' release workflows name them.
 2. Put its icon in `launcher-app-icons/` (PNG, at most 512 px) and set `icon_url` / `icon_sha256`
    (`shasum -a 256 icon.png`).
+   When the app's code isn't public, so `repo` holds only its installers, add `source_private = true`:
+   the launcher then shows no link to its source.
 3. Run `python3 catalog/generate.py` and rebuild.
 
 The private key is never committed. Whoever signs catalogs needs a copy of it (keep it in the
