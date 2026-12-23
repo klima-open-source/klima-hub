@@ -43,3 +43,46 @@ text = "Connections, triggers and animated transitions, flows and a presentation
 [[apps.details.features]]
 title = "Hand off"
 text = "Inspect mode with measurements and code for CSS, HTML, React, SwiftUI and Compose."
+
+[[apps]]
+id = "klimundo"
+name = "Klimundo"
+tagline = "Maps and KMZ editing"
+color = [144, 91, 217]
+ink_light = [124, 51, 220]
+ink_dark = [194, 122, 255]
+# Installers only: the app is a window onto Unergy Maps, whose code is private.
+repo = "klima-open-source/klimundo-releases"
+kind = "community"
+publisher = "Klima"
+# The publisher its Windows installer registers (the .msi's Manufacturer).
+msi_publisher = "Klima"
+bundle = "io.unergy.klimundo"
+# Unergy's Apple Developer team, as for Kligma.
+mac_team = "4ARKD8UHK5"
+site = "https://tsf.unergy.io/maps/"
+desktop_categories = ["Education", "Geography"]
+startup_wm_class = "klimundo"
+icon_url = "https://raw.githubusercontent.com/klima-open-source/klima-hub/main/catalog/launcher-app-icons/klimundo-0e47454eb1e68d68d43261646f44cf5fc0c01c64197aa9d0cdba6e6e58f2b189.png"
+icon_sha256 = "0e47454eb1e68d68d43261646f44cf5fc0c01c64197aa9d0cdba6e6e58f2b189"
+
+[apps.details]
+headline = "Draw, measure and edit KMZ files on a satellite map."
+about = "Klimundo opens KMZ and GeoJSON files on a satellite map, where you can draw, measure and edit them and download the result as KMZ. No account needed. Unergy's team can sign in for the company's own tools. Needs an internet connection."
+platforms = "macOS, Windows"
+
+[[apps.details.features]]
+title = "KMZ and GeoJSON"
+text = "Open a file, browse its folders and layers, edit names, styles and shapes, and download it as KMZ."
+
+[[apps.details.features]]
+title = "Drawing"
+text = "Add points, lines and polygons, and move or delete their vertices."
+
+[[apps.details.features]]
+title = "Measuring"
+text = "Measure distances, areas and circles on the map."
+
+[[apps.details.features]]
+title = "Always current"
+text = "The tools load from the web, so new features arrive without updating the app."

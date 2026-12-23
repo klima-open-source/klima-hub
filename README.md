@@ -37,6 +37,7 @@ bar or system tray.
 | App | What | Source |
 |---|---|---|
 | **Kligma** | Interface design and prototyping (Klima's build of FigCraft) | [klima-open-source/figcraft](https://github.com/klima-open-source/figcraft) |
+| **Klimundo** | Maps and KMZ editing | Private; installers in [klima-open-source/klimundo-releases](https://github.com/klima-open-source/klimundo-releases) |
 
 The list lives in [`catalog/`](catalog/): a TOML file signed with Klima's Ed25519 key. To add an
 app, follow [`catalog/README.md`](catalog/README.md).
