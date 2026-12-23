@@ -75,6 +75,8 @@ struct Record {
     site: Option<String>,
     mac_team: Option<String>,
     mac_bundle_name: Option<String>,
+    #[serde(default)]
+    source_private: bool,
     icon_url: String,
     icon_sha256: String,
     nightly_icon_url: Option<String>,
@@ -245,6 +247,7 @@ impl VerifiedCatalog {
                 bundle: record.bundle.map(intern),
                 site: record.site.map(intern),
                 mac_team: record.mac_team.map(intern),
+                source_private: record.source_private,
             });
         }
         for app in &SUITE {
@@ -446,6 +449,19 @@ mod tests {
         assert!(VerifiedCatalog::verify(WEBSITE, SIGNATURE).is_ok());
         let crlf = std::str::from_utf8(WEBSITE).unwrap().replace("\n", "\r\n");
         assert!(VerifiedCatalog::verify(crlf.as_bytes(), SIGNATURE).is_err());
+    }
+
+    /// An app whose code isn't public links to its releases, never to a repository as its source.
+    #[test]
+    fn an_app_with_private_code_has_no_source_link() {
+        let text = std::str::from_utf8(BUNDLED).unwrap();
+        let marked = text.replacen("id = \"figcraft\"\n", "id = \"figcraft\"\nsource_private = true\n", 1);
+        assert_ne!(marked, text, "the catalog lists Kligma");
+        let snapshot = signed(marked.as_bytes()).unwrap().into_snapshot(HashMap::new(), HashMap::new());
+        for app in &snapshot.apps {
+            assert_eq!(app.source_url().is_none(), app.id == "figcraft", "{}", app.id);
+        }
+        assert!(snapshot.apps.iter().any(|a| a.id == "figcraft"));
     }
 
     #[test]
