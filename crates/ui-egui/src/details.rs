@@ -593,7 +593,8 @@ pub(crate) fn placeholder(ui: &mut Ui, rect: Rect, id: Id, failed: Option<&str>,
 /// The app's links as a row of buttons each as wide as its label; the ↗ says each opens the
 /// browser, like the links on the cards.
 fn link_buttons(ui: &mut Ui, app: &CraftApp) {
-    let links = [(tl!("Website"), app.website()), (tl!("GitHub"), app.repo_url()), (tl!("Releases"), app.releases_url())];
+    let source = app.source_url().map(|url| (tl!("GitHub"), url));
+    let links = std::iter::once((tl!("Website"), app.website())).chain(source).chain([(tl!("Releases"), app.releases_url())]);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         for (label, url) in links {

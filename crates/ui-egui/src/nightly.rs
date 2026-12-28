@@ -1146,7 +1146,8 @@ impl LauncherUi {
         if any {
             crate::widgets::menu_separator(ui);
         }
-        for (label, url) in [(tl!("Website"), entry.app.website()), (tl!("GitHub repository"), entry.app.repo_url())] {
+        let source = entry.app.source_url().map(|url| (tl!("GitHub repository"), url));
+        for (label, url) in std::iter::once((tl!("Website"), entry.app.website())).chain(source) {
             if ui.button(label).clicked() {
                 crate::widgets::open_external_link(ui.ctx(), &url);
                 ui.close();

@@ -2184,7 +2184,9 @@ impl LauncherUi {
                     }
                 };
                 link(ui, tl!("Website"), entry.app.website());
-                link(ui, tl!("GitHub repository"), entry.app.repo_url());
+                if let Some(url) = entry.app.source_url() {
+                    link(ui, tl!("GitHub repository"), url);
+                }
                 link(ui, tl!("All releases"), entry.app.releases_url());
             }
             self.menu_hide(ui, entry, &id);

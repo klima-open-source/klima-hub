@@ -65,6 +65,8 @@ pub struct CraftApp {
     /// while those builds carry no signature the launcher can check: it then opens a copy that's
     /// there and links to the releases, but installs nothing.
     pub mac_team: Option<&'static str>,
+    /// Its code isn't public: `repo` holds only its installers, so nothing links there as the source.
+    pub source_private: bool,
 }
 
 impl CraftApp {
@@ -100,6 +102,11 @@ impl CraftApp {
 
     pub fn repo_url(&self) -> String {
         format!("https://github.com/{}", self.repo)
+    }
+
+    /// Where its code is, to link to; `None` when the code isn't public.
+    pub fn source_url(&self) -> Option<String> {
+        (!self.source_private).then(|| self.repo_url())
     }
 
     /// The app's website: its page on getartcraft.com, or a community app's own site.
@@ -179,6 +186,7 @@ const fn app(
         former_bundles: &[],
         site: None,
         mac_team: Some(ARTCRAFT_TEAM_ID),
+        source_private: false,
     }
 }
 

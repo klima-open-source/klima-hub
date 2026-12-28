@@ -118,7 +118,7 @@ impl LauncherUi {
         ui.add(egui::Label::new(RichText::new(tl!("Files saved by a newer version may not open in an older one.")).size(12.0).color(t.muted)).wrap());
     }
 
-    /// The bar pinned under the page: App website and Source code at the left, Support at the
+    /// The bar pinned under the page: App website and Source code (when it is public) at the left, Support at the
     /// right, under a hairline.
     pub(crate) fn details_footer(&mut self, ui: &mut Ui, app: &CraftApp, t: &Tokens) {
         let top = ui.cursor().top();
@@ -127,9 +127,9 @@ impl LauncherUi {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
-                for (label, url) in
-                    [(tl!("App website"), app.website()), (tl!("Source code"), app.repo_url()), (tl!("All releases"), app.releases_url())]
-                {
+                let source = app.source_url().map(|url| (tl!("Source code"), url));
+                let links = std::iter::once((tl!("App website"), app.website())).chain(source);
+                for (label, url) in links.chain([(tl!("All releases"), app.releases_url())]) {
                     if widgets::button(ui, label, Kind::Secondary, 120.0).on_hover_text(url.as_str()).clicked() {
                         widgets::open_external_link(ui.ctx(), &url);
                     }
