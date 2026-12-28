@@ -53,6 +53,7 @@ ink_light = [124, 51, 220]
 ink_dark = [194, 122, 255]
 # Installers only: the app is a window onto Unergy Maps, whose code is private.
 repo = "klima-open-source/klimundo-releases"
+source_private = true
 kind = "community"
 publisher = "Klima"
 # The publisher its Windows installer registers (the .msi's Manufacturer).
